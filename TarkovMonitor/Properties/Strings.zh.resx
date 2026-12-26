@@ -1653,4 +1653,247 @@
   <data name="NotificationSelectionFailed" xml:space="preserve">
     <value>无法完成通知中的选择操作。</value>
   </data>
+  <data name="Overview" xml:space="preserve">
+    <value>概览</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>活动</value>
+  </data>
+  <data name="ExpandNavigation" xml:space="preserve">
+    <value>展开导航</value>
+  </data>
+  <data name="CollapseNavigation" xml:space="preserve">
+    <value>收起导航</value>
+  </data>
+  <data name="WindowControls" xml:space="preserve">
+    <value>窗口控件</value>
+  </data>
+  <data name="MinimizeWindow" xml:space="preserve">
+    <value>最小化</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>还原</value>
+  </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>最大化</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>主导航</value>
+  </data>
+  <data name="RaidTimers" xml:space="preserve">
+    <value>战局计时器</value>
+  </data>
+  <data name="ResetTimerPosition" xml:space="preserve">
+    <value>重置计时器位置</value>
+  </data>
+  <data name="ExpandTimers" xml:space="preserve">
+    <value>展开战局计时器</value>
+  </data>
+  <data name="CollapseTimers" xml:space="preserve">
+    <value>收起战局计时器</value>
+  </data>
+  <data name="LogsUnavailable" xml:space="preserve">
+    <value>日志不可用</value>
+  </data>
+  <data name="WatchingLogs" xml:space="preserve">
+    <value>正在监控日志</value>
+  </data>
+  <data name="StartingLogMonitor" xml:space="preserve">
+    <value>正在启动日志监控</value>
+  </data>
+  <data name="CurrentSession" xml:space="preserve">
+    <value>当前会话</value>
+  </data>
+  <data name="Scav" xml:space="preserve">
+    <value>Scav</value>
+  </data>
+  <data name="PMC" xml:space="preserve">
+    <value>PMC</value>
+  </data>
+  <data name="RunThroughClear" xml:space="preserve">
+    <value>已达标</value>
+  </data>
+  <data name="TimeInQueue" xml:space="preserve">
+    <value>排队时间</value>
+  </data>
+  <data name="OpenTimers" xml:space="preserve">
+    <value>打开计时器</value>
+  </data>
+  <data name="ScavReadyAt" xml:space="preserve">
+    <value>{0} 就绪</value>
+  </data>
+  <data name="ScavReady" xml:space="preserve">
+    <value>已就绪</value>
+  </data>
+  <data name="ScavReadyDetail" xml:space="preserve">
+    <value>你可以使用 Scav 进入战局。</value>
+  </data>
+  <data name="CooldownUntracked" xml:space="preserve">
+    <value>等待战局</value>
+  </data>
+  <data name="CooldownAfterRaid" xml:space="preserve">
+    <value>本局结束后开始冷却计时。</value>
+  </data>
+  <data name="CooldownUntrackedDetail" xml:space="preserve">
+    <value>下一场 Scav 战局结束后开始计时。</value>
+  </data>
+  <data name="Connections" xml:space="preserve">
+    <value>连接</value>
+  </data>
+  <data name="RemoteConfigured" xml:space="preserve">
+    <value>已设置远程控制</value>
+  </data>
+  <data name="NotSetUp" xml:space="preserve">
+    <value>未设置</value>
+  </data>
+  <data name="RecentActivity" xml:space="preserve">
+    <value>近期活动</value>
+  </data>
+  <data name="ViewActivity" xml:space="preserve">
+    <value>查看活动</value>
+  </data>
+  <data name="WaitingForProfile" xml:space="preserve">
+    <value>等待档案</value>
+  </data>
+  <data name="TrackerConnected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="TrackerKeyRequired" xml:space="preserve">
+    <value>需要密钥</value>
+  </data>
+  <data name="TrackerNotConnected" xml:space="preserve">
+    <value>未连接</value>
+  </data>
+  <data name="WaitingForTarkov" xml:space="preserve">
+    <value>等待 Tarkov</value>
+  </data>
+  <data name="TarkovRunning" xml:space="preserve">
+    <value>Tarkov 运行中</value>
+  </data>
+  <data name="StartingTarkov" xml:space="preserve">
+    <value>正在启动 Tarkov</value>
+  </data>
+  <data name="InMenus" xml:space="preserve">
+    <value>在菜单中</value>
+  </data>
+  <data name="LoadingMap" xml:space="preserve">
+    <value>正在加载地图</value>
+  </data>
+  <data name="MatchingRaid" xml:space="preserve">
+    <value>正在匹配</value>
+  </data>
+  <data name="JoiningRaid" xml:space="preserve">
+    <value>正在加入战局</value>
+  </data>
+  <data name="ReconnectingRaid" xml:space="preserve">
+    <value>正在重新连接</value>
+  </data>
+  <data name="InRaid" xml:space="preserve">
+    <value>战局中</value>
+  </data>
+  <data name="LeavingRaid" xml:space="preserve">
+    <value>正在离开战局</value>
+  </data>
+  <data name="RaidEnded" xml:space="preserve">
+    <value>战局结束</value>
+  </data>
+  <data name="ReviewLogsFolder" xml:space="preserve">
+    <value>请在设置中检查日志文件夹。</value>
+  </data>
+  <data name="FindingTarkovLogs" xml:space="preserve">
+    <value>正在查找游戏日志。</value>
+  </data>
+  <data name="LaunchTarkovDetail" xml:space="preserve">
+    <value>启动游戏以跟踪你的会话。</value>
+  </data>
+  <data name="WaitingForProfileDetail" xml:space="preserve">
+    <value>正在等待你的游戏档案。</value>
+  </data>
+  <data name="WaitingForRaidDetail" xml:space="preserve">
+    <value>开始匹配后会更新战局状态。</value>
+  </data>
+  <data name="NoActiveRaid" xml:space="preserve">
+    <value>当前没有战局</value>
+  </data>
+  <data name="LastRaidDuration" xml:space="preserve">
+    <value>上一场战局用时</value>
+  </data>
+  <data name="NoRaidRecorded" xml:space="preserve">
+    <value>暂无战局记录</value>
+  </data>
+  <data name="RunThroughPmcOnly" xml:space="preserve">
+    <value>仅限 PMC 战局</value>
+  </data>
+  <data name="FloatingRaidTimer" xml:space="preserve">
+    <value>悬浮战局计时器</value>
+  </data>
+  <data name="FloatingRaidTimerOff" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="FloatingRaidTimerActive" xml:space="preserve">
+    <value>战局中显示 · {0}</value>
+  </data>
+  <data name="Transiting" xml:space="preserve">
+    <value>正在转场</value>
+  </data>
+  <data name="ScavTransitReadyDetail" xml:space="preserve">
+    <value>如果转场失败，你可以用这个 Scav 重新匹配。</value>
+  </data>
+  <data name="RaidRoute" xml:space="preserve">
+    <value>战局路线</value>
+  </data>
+  <data name="RaidRouteInProgress" xml:space="preserve">
+    <value>进行中</value>
+  </data>
+  <data name="RaidRouteLast" xml:space="preserve">
+    <value>上一场战局</value>
+  </data>
+  <data name="RaidRouteTotal" xml:space="preserve">
+    <value>地图合计用时</value>
+  </data>
+  <data name="RaidRouteLoading" xml:space="preserve">
+    <value>正在加载目标地图</value>
+  </data>
+  <data name="RaidRouteMapUnknown" xml:space="preserve">
+    <value>未知地图</value>
+  </data>
+  <data name="RaidRouteLegTime" xml:space="preserve">
+    <value>地图用时</value>
+  </data>
+  <data name="RaidClockTimeLeft" xml:space="preserve">
+    <value>战局剩余时间</value>
+  </data>
+  <data name="RaidClockEnteredWith" xml:space="preserve">
+    <value>入场时剩余时间：{0}</value>
+  </data>
+  <data name="PreparingRaid" xml:space="preserve">
+    <value>正在准备战局</value>
+  </data>
+  <data name="TrackerMap" xml:space="preserve">
+    <value>地图</value>
+  </data>
+  <data name="OpenTrackerMap" xml:space="preserve">
+    <value>打开地图</value>
+  </data>
+  <data name="TrackerTeamOpen" xml:space="preserve">
+    <value>打开队伍</value>
+  </data>
+  <data name="TrackerTasksOpen" xml:space="preserve">
+    <value>打开任务</value>
+  </data>
+  <data name="TrackerSquad" xml:space="preserve">
+    <value>小队计划</value>
+  </data>
+  <data name="TrackerBrowserTasks" xml:space="preserve">
+    <value>任务</value>
+  </data>
+  <data name="TrackerBrowserTeam" xml:space="preserve">
+    <value>队伍</value>
+  </data>
+  <data name="TrackerBrowserUnavailable" xml:space="preserve">
+    <value>无法打开默认浏览器。</value>
+  </data>
 </root>

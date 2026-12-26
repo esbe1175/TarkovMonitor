@@ -1,0 +1,97 @@
+.timers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
+}
+
+.timer-panel {
+    min-width: 0;
+    padding: 1.15rem 1.25rem;
+}
+
+.timer-panel h2 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.timer-panel-header,
+.floating-timer-settings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+}
+
+.timer-status,
+.timer-empty {
+    color: var(--tm-muted);
+    font-size: 0.8rem;
+}
+
+.timer-status--live {
+    color: var(--tm-ready);
+}
+
+.timer-readouts {
+    margin: 0.85rem 0 0;
+}
+
+.timer-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 2.8rem;
+    padding: 0.62rem 0;
+    border-top: 1px solid var(--tm-border);
+}
+
+.timer-readout:last-child {
+    padding-bottom: 0;
+}
+
+.timer-readout dt,
+.scav-readout p,
+.floating-timer-settings p {
+    color: var(--tm-muted);
+    font-size: 0.85rem;
+}
+
+.timer-readout dd {
+    margin: 0;
+}
+
+.timer-value {
+    color: var(--tm-text);
+    font-size: 1.2rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.scav-readout {
+    margin-top: 1.1rem;
+}
+
+.scav-readout p,
+.floating-timer-settings p {
+    margin: 0.25rem 0 0;
+}
+
+.scav-value {
+    font-size: 2.1rem;
+}
+
+.scav-state {
+    font-size: 1.3rem;
+    font-weight: 650;
+}
+
+.floating-timer-settings {
+    margin-top: 1rem;
+}

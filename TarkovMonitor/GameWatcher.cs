@@ -11,8 +11,19 @@ namespace TarkovMonitor
     internal class GameWatcher
     {
         private Process? process;
+        private readonly object processGate = new();
         private const string GameStoppingMarker = "EFT.NetworkGame`1:GameStopping()";
+        private const string ConnectionStopGameMarker = "Reason:Stop game";
+        private const string TransitSaveMarker = "EFT.<ShowTransitSaveWaitScreen>";
+        private const string ConnectionSummaryMarker = "|output|network-connection|Statistics";
+        private const int OutputContextLength = 4096;
+        private const int OutputRecoveryBytes = 16 * 1024 * 1024;
+        private static readonly Regex OutputTimestamp = new(
+            @"(?m)^[ \t]*(?:(?<date>\d{4}-\d{2}-\d{2}) )?(?<time>\d{2}:\d{2}:\d{2}\.\d{3})(?<tzoffset> [+-]\d{2}:\d{2})?(?=\s|\||$)",
+            RegexOptions.RightToLeft | RegexOptions.CultureInvariant);
         private string outputLogTail = "";
+        private LogMonitor? lastReadApplicationLog;
+        private LogMonitor? lastRecoveredOutputLog;
         private readonly System.Timers.Timer processTimer;
         private readonly FileSystemWatcher logFileCreateWatcher;
         private readonly FileSystemWatcher screenshotWatcher;
@@ -39,6 +50,7 @@ namespace TarkovMonitor
         public static Profile CurrentProfile { get; set; } = new();
         public static bool ReadingPastLogs = false;
         public bool InitialLogsRead { get; private set; } = false;
+        internal OverviewStatus OverviewStatus { get; } = new();
         public bool IsGameRunning
         {
             get
@@ -111,8 +123,7 @@ namespace TarkovMonitor
 
                 if (string.IsNullOrWhiteSpace(_logsPath))
                 {
-                    logFileCreateWatcher.EnableRaisingEvents = false;
-                    ResetLogMonitoring();
+                    DisconnectLogWatcher();
                     var defaultLogsPath = LogsPath;
                     if (_logsPathResolutionFailed || string.IsNullOrWhiteSpace(defaultLogsPath))
                     {
@@ -124,6 +135,7 @@ namespace TarkovMonitor
                     }
                     catch (Exception ex)
                     {
+                        DisconnectLogWatcher();
                         ExceptionThrown?.Invoke(this, new ExceptionEventArgs(ex, "updating game watcher logs path"));
                     }
                     return;
@@ -131,8 +143,7 @@ namespace TarkovMonitor
 
                 if (!Directory.Exists(_logsPath))
                 {
-                    logFileCreateWatcher.EnableRaisingEvents = false;
-                    ResetLogMonitoring();
+                    DisconnectLogWatcher();
                     ExceptionThrown?.Invoke(this, new ExceptionEventArgs(
                         new DirectoryNotFoundException($"The configured EFT logs folder does not exist: {_logsPath}"),
                         "updating game watcher logs path"));
@@ -145,6 +156,7 @@ namespace TarkovMonitor
                 }
                 catch (Exception ex)
                 {
+                    DisconnectLogWatcher();
                     ExceptionThrown?.Invoke(this, new ExceptionEventArgs(ex, "updating game watcher logs path"));
                 }
 
@@ -400,11 +412,12 @@ namespace TarkovMonitor
 				Filter = "*.log",
 				IncludeSubdirectories = true,
 			};
-			processTimer = new System.Timers.Timer(TimeSpan.FromSeconds(30).TotalMilliseconds)
+			processTimer = new System.Timers.Timer(TimeSpan.FromSeconds(5).TotalMilliseconds)
 			{
 				AutoReset = true,
 				Enabled = false
 			};
+            processTimer.Elapsed += ProcessTimer_Elapsed;
 			screenshotWatcher = new FileSystemWatcher();
         }
 
@@ -525,16 +538,17 @@ namespace TarkovMonitor
         {
 			try
 			{
+                UpdateProcess();
+                processTimer.Start();
                 var logsPath = LogsPath;
                 if (_logsPathResolutionFailed || string.IsNullOrWhiteSpace(logsPath))
                 {
+                    DisconnectLogWatcher();
                     return false;
                 }
                 if (!Directory.Exists(logsPath))
                 {
-                    logFileCreateWatcher.EnableRaisingEvents = false;
-                    processTimer.Enabled = false;
-                    ResetLogMonitoring();
+                    DisconnectLogWatcher();
                     ExceptionThrown?.Invoke(this, new ExceptionEventArgs(
                         new DirectoryNotFoundException($"The configured EFT logs folder does not exist: {logsPath}"),
                         "starting game watcher"));
@@ -542,18 +556,12 @@ namespace TarkovMonitor
                 }
 
 				ConfigureLogWatcher(logsPath);
-				processTimer.Elapsed -= ProcessTimer_Elapsed;
-				processTimer.Elapsed += ProcessTimer_Elapsed;
-				UpdateProcess();
 				SetupScreenshotWatcher();
-				processTimer.Enabled = true;
 				return true;
 			}
 			catch (Exception ex)
 			{
-				logFileCreateWatcher.EnableRaisingEvents = false;
-				processTimer.Enabled = false;
-				ResetLogMonitoring();
+				DisconnectLogWatcher();
 				ExceptionThrown?.Invoke(this, new(ex, "starting game watcher"));
 				return false;
 			}
@@ -566,8 +574,9 @@ namespace TarkovMonitor
                 throw new DirectoryNotFoundException($"The configured EFT logs folder does not exist: {logsPath}");
             }
 
-            ResetLogMonitoring();
+            OverviewStatus.SetLogConnection(GameLogConnection.Starting);
             logFileCreateWatcher.EnableRaisingEvents = false;
+            ResetLogMonitoring();
             logFileCreateWatcher.Path = logsPath;
             logFileCreateWatcher.Created -= LogFileCreateWatcher_Created;
             logFileCreateWatcher.Created += LogFileCreateWatcher_Created;
@@ -580,6 +589,7 @@ namespace TarkovMonitor
             {
                 WatchLogsFolder(latestLogFolder);
             }
+            OverviewStatus.SetLogConnection(GameLogConnection.Watching);
         }
 
         private void LogFileCreateWatcher_Error(object? sender, ErrorEventArgs e)
@@ -589,8 +599,7 @@ namespace TarkovMonitor
 
             if (!Directory.Exists(_logsPath))
             {
-                logFileCreateWatcher.EnableRaisingEvents = false;
-                ResetLogMonitoring();
+                DisconnectLogWatcher();
                 return;
             }
 
@@ -619,6 +628,7 @@ namespace TarkovMonitor
             }
             catch (Exception ex)
             {
+                DisconnectLogWatcher();
                 ExceptionThrown?.Invoke(this, new ExceptionEventArgs(ex, "recovering EFT logs watcher"));
             }
             finally
@@ -628,6 +638,13 @@ namespace TarkovMonitor
                     logWatcherRecoveryInProgress = false;
                 }
             }
+        }
+
+        private void DisconnectLogWatcher()
+        {
+            logFileCreateWatcher.EnableRaisingEvents = false;
+            ResetLogMonitoring();
+            OverviewStatus.SetLogConnection(GameLogConnection.Unavailable);
         }
 
         private void LogFileCreateWatcher_Created(object sender, FileSystemEventArgs e)
@@ -697,23 +714,41 @@ namespace TarkovMonitor
                 NewLogData?.Invoke(this, e);
                 if (e.Type == GameLogType.Output)
                 {
+                    int previousLength = outputLogTail.Length;
                     string outputData = outputLogTail + e.Data;
-                    if (outputData.Contains(GameStoppingMarker))
+                    int transitSave = FindNewOutputMarker(outputData, previousLength, TransitSaveMarker);
+                    if (!e.InitialRead && transitSave >= 0)
                     {
+                        var time = FindOutputMarkerTime(outputData, transitSave);
+                        ObserveCurrentOverviewMonitor(sender, () => OverviewStatus.ObserveTransitSave(time));
+                    }
+                    int raidStopping = FindNewOutputMarker(outputData, previousLength, GameStoppingMarker);
+                    int stopGameDisconnect = FindNewOutputMarker(outputData, previousLength, ConnectionStopGameMarker);
+                    if (stopGameDisconnect >= 0 && (raidStopping < 0 || stopGameDisconnect < raidStopping))
+                    {
+                        raidStopping = stopGameDisconnect;
+                    }
+                    if (raidStopping >= 0)
+                    {
+                        var time = FindOutputMarkerTime(outputData, raidStopping);
+                        ObserveCurrentOverviewMonitor(sender, () => OverviewStatus.ObserveRaidStopping(time));
                         RaidStopping?.Invoke(this, EventArgs.Empty);
                     }
 
-                    int tailLength = Math.Min(outputData.Length, GameStoppingMarker.Length - 1);
+                    ReadNewOutputTiming(sender, outputData, previousLength);
+                    int tailLength = Math.Min(outputData.Length, OutputContextLength);
                     outputLogTail = outputData[^tailLength..];
 
-                    // output.log repeats messages that are already handled by the
-                    // dedicated application and notification log monitors. It is
-                    // watched only for the earlier GameStopping marker.
+                    // Use the dedicated logs for events repeated in output.log.
                     return;
                 }
                 //var logPattern = @"(?<message>^\d{4}-\d{2}-\d{2}.+$)\s*(?<json>^{[\s\S]+?^})?";
                 //var logPattern = @"(?<date>^\d{4}-\d{2}-\d{2}) (?<time>\d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{2}:\d{2})\|(?<logLevel>[^|]+)\|(?<logType>[^|]+)\|(?<message>.+$)\s*(?<json>^{[\s\S]+?^})?";
                 var logMessages = Regex.Matches(e.Data, logPattern, RegexOptions.Multiline);
+                if (e.Type == GameLogType.Application || e.Type == GameLogType.Notifications)
+                {
+                    ObserveCurrentOverviewMonitor(sender, () => OverviewStatus.ObserveLogs(e.Type, logMessages, e.InitialRead));
+                }
 
 #if DEBUG                
                 //Debug.WriteLine("===log chunk start===");
@@ -775,7 +810,7 @@ namespace TarkovMonitor
                         {
                             if (raidInfo.StartedTime != null && raidInfo.EndedTime == null)
                             {
-                                raidInfo.EndedTime = eventDate;
+                                raidInfo.EndedTime = raidInfo.StoppingTime ?? eventDate;
                                 RaidEnded?.Invoke(this, new(raidInfo, CurrentProfile));
                             }
                             else
@@ -896,6 +931,8 @@ namespace TarkovMonitor
                         var mapNameId = Regex.Match(eventLine, "Location: (?<map>[^,]+)").Groups["map"].Value;
                         raidInfo.Map = TarkovDev.Maps.Find(map => map.nameId == mapNameId);
                         raidInfo.Online = eventLine.Contains("RaidMode: Online");
+                        var raidProfileMatch = Regex.Match(eventLine, @"Profileid:\s*(?<raidProfileId>\w+)");
+                        var raidProfileId = raidProfileMatch.Success ? raidProfileMatch.Groups["raidProfileId"].Value : null;
                         raidInfo.RaidId = Regex.Match(eventLine, @"shortId: (?<raidId>[A-Z0-9]{6})").Groups["raidId"].Value;
                         if (Raids.ContainsKey(raidInfo.RaidId)) {
                             raidInfo = Raids[raidInfo.RaidId];
@@ -904,6 +941,10 @@ namespace TarkovMonitor
                         else
                         {
                             Raids.Add(raidInfo.RaidId, raidInfo);
+                        }
+                        if (!string.IsNullOrEmpty(raidProfileId))
+                        {
+                            raidInfo.RaidProfileId = raidProfileId;
                         }
                         if (!raidInfo.Reconnected && raidInfo.Online && raidInfo.QueueTime > 0)
                         {
@@ -937,6 +978,13 @@ namespace TarkovMonitor
                         RaidStarted?.Invoke(this, new(raidInfo, CurrentProfile));
                         //raidInfo = new();
                     }
+                    if (eventLine.Contains("application|GC mode switched to Enabled"))
+                    {
+                        if (raidInfo.StartedTime != null && raidInfo.EndedTime == null && raidInfo.StoppingTime == null)
+                        {
+                            raidInfo.StoppingTime = eventDate;
+                        }
+                    }
                     if (eventLine.Contains("application|Network game matching aborted") || eventLine.Contains("application|Network game matching cancelled"))
                     {
                         // User cancelled matching
@@ -949,7 +997,13 @@ namespace TarkovMonitor
                     }
                     if (eventLine.Contains("Got notification | UserMatchOver"))
                     {
-                        RaidExited?.Invoke(this, new RaidExitedEventArgs { Map = jsonNode?["location"]?.ToString() ?? throw new Exception("Error parsing raid location"), RaidId = jsonNode?["shortId"]?.ToString() });
+                        var map = jsonNode?["location"]?.ToString() ?? throw new Exception("Error parsing raid location");
+                        var raidId = jsonNode?["shortId"]?.ToString();
+                        DateTimeOffset? occurredAt = OverviewStatus.TryReadTime(logMessage, out var time) ? time : null;
+                        if (!historicalReplay && OverviewStatus.IsTransitSourceExit(raidId, map, occurredAt))
+                            continue;
+
+                        RaidExited?.Invoke(this, new RaidExitedEventArgs { Map = map, RaidId = raidId, OccurredAt = occurredAt });
                         raidInfo = new()
                         {
                             Profile = CurrentProfile,
@@ -1011,6 +1065,141 @@ namespace TarkovMonitor
             {
                 ExceptionThrown?.Invoke(this, new ExceptionEventArgs(ex, $"parsing {e.Type} log data"));
             }
+        }
+
+        private static int FindNewOutputMarker(string data, int previousLength, string marker) =>
+            data.IndexOf(marker, Math.Max(0, previousLength - marker.Length + 1), StringComparison.Ordinal);
+
+        private static DateTimeOffset? FindOutputMarkerTime(string data, int position)
+        {
+            var stamp = OutputTimestamp.Match(data, position);
+            if (stamp.Groups["date"].Success)
+                return OverviewStatus.TryReadTime(stamp, out var time) ? time : null;
+
+            if (!TimeOnly.TryParseExact(stamp.Groups["time"].Value, "HH:mm:ss.fff", CultureInfo.InvariantCulture, DateTimeStyles.None, out var clock))
+                return null;
+
+            // Unity stack traces can begin with a local time and no date.
+            var now = DateTime.Now;
+            var timestamp = now.Date + clock.ToTimeSpan();
+            return timestamp > now.AddHours(12) ? timestamp.AddDays(-1) : timestamp;
+        }
+
+        private void ReadNewOutputTiming(object? sender, string data, int previousLength)
+        {
+            var start = previousLength == 0 ? 0 : data.LastIndexOf('\n', previousLength - 1) + 1;
+            var end = data.LastIndexOf('\n');
+            if (end < previousLength)
+                return;
+
+            var completeLines = data.AsSpan(start, end - start + 1);
+            if (!completeLines.Contains(RaidClockLog.Marker, StringComparison.Ordinal)
+                && !completeLines.Contains(ConnectionSummaryMarker, StringComparison.Ordinal))
+                return;
+
+            foreach (var range in completeLines.Split('\n'))
+            {
+                var line = completeLines[range];
+                if (line.Contains(RaidClockLog.Marker, StringComparison.Ordinal) || line.Contains(ConnectionSummaryMarker, StringComparison.Ordinal))
+                    ObserveOutputTimingLine(sender, line.TrimEnd().ToString());
+            }
+        }
+
+        private void ObserveOutputTimingLine(object? sender, string line)
+        {
+            if (RaidClockLog.TryParse(line, out var clock))
+                ObserveCurrentOverviewMonitor(sender, () => OverviewStatus.ObserveRaidClock(clock));
+            else if (line.Contains(ConnectionSummaryMarker, StringComparison.Ordinal) && OverviewStatus.TryReadTime(OutputTimestamp.Match(line), out var time))
+                ObserveCurrentOverviewMonitor(sender, () => OverviewStatus.ObserveRaidConnectionClosed(time));
+        }
+
+        private void RecoverOutputTiming(LogMonitor monitor)
+        {
+            if (historicalReplay || !OverviewStatus.Snapshot.IsGameRunning || monitor.Type is not (GameLogType.Application or GameLogType.Output))
+                return;
+
+            LogMonitor output;
+            lock (monitorsGate)
+            {
+                if (!Monitors.TryGetValue(monitor.Type, out var current) || !ReferenceEquals(monitor, current)
+                    || !Monitors.TryGetValue(GameLogType.Application, out var application))
+                    return;
+
+                if (monitor.Type == GameLogType.Application)
+                    lastReadApplicationLog = monitor;
+
+                if (lastReadApplicationLog != application || !Monitors.TryGetValue(GameLogType.Output, out var candidate)
+                    || lastRecoveredOutputLog == candidate || !InSameLogFolder(application, candidate))
+                    return;
+
+                output = candidate;
+                lastRecoveredOutputLog = output;
+            }
+
+            try
+            {
+                using var stream = File.Open(output.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var offset = Math.Max(0, stream.Length - OutputRecoveryBytes);
+                stream.Position = offset;
+                using var reader = new StreamReader(stream);
+                if (offset > 0)
+                    reader.ReadLine();
+
+                while (reader.ReadLine() is { } line)
+                {
+                    if (line.Contains(RaidClockLog.Marker, StringComparison.Ordinal) || line.Contains(ConnectionSummaryMarker, StringComparison.Ordinal))
+                        ObserveOutputTimingLine(output, line);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Live monitoring can still provide the next timing entry.
+                Debug.WriteLine($"Could not recover previous raid timing: {exception.GetType().Name}");
+            }
+        }
+
+        private void ObserveCurrentOverviewMonitor(object? sender, Action observe)
+        {
+            if (historicalReplay || sender is not LogMonitor monitor)
+                return;
+
+            lock (monitorsGate)
+            {
+                if (Monitors.TryGetValue(monitor.Type, out var current) && ReferenceEquals(monitor, current)
+                    && Monitors.TryGetValue(GameLogType.Application, out var application)
+                    && InSameLogFolder(monitor, application))
+                {
+                    observe();
+                }
+            }
+        }
+
+        private static bool InSameLogFolder(LogMonitor first, LogMonitor second) =>
+            string.Equals(Path.GetDirectoryName(first.Path), Path.GetDirectoryName(second.Path), StringComparison.OrdinalIgnoreCase);
+
+        internal OverviewRaidEnd? FindRecentScavRaidEnd(Profile profile)
+        {
+            if (historicalReplay || !profile.HasIdentity)
+                return null;
+
+            var snapshot = OverviewStatus.Snapshot;
+            if (snapshot.IsGameRunning && snapshot.SessionMode == profile.SessionMode)
+            {
+                if ((snapshot.Phase == GamePhase.InRaid && snapshot.RaidType == RaidType.Scav)
+                    || (snapshot.IsTransiting && snapshot.TransitRaidType == RaidType.Scav))
+                {
+                    return null;
+                }
+
+                if (snapshot.LastScavRaidEnd is { } currentSessionScavEnd)
+                    return currentSessionScavEnd;
+            }
+
+            var logsPath = LogsPath;
+            if (_logsPathResolutionFailed || string.IsNullOrWhiteSpace(logsPath))
+                return null;
+
+            return ScavLogRecovery.FindLatestScavRaidEnd(logsPath, profile);
         }
 
         private void ProcessTimer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
@@ -1268,34 +1457,49 @@ namespace TarkovMonitor
 
         private void UpdateProcess()
         {
-            try
+            lock (processGate)
             {
-                if (process != null)
+                try
                 {
-                    if (!process.HasExited)
+                    if (process != null)
                     {
-                        return;
-                    }
-                    //DebugMessage?.Invoke(this, new DebugEventArgs("EFT exited."));
-                    process = null;
-                    CurrentProfile = new();
-                    raidInfo = new();
-                    GameStopped?.Invoke(this, EventArgs.Empty);
-                }
-                raidInfo = new();
-                var processes = Process.GetProcessesByName("EscapeFromTarkov");
-                if (processes.Length == 0)
-                {
-                    //DebugMessage?.Invoke(this, new DebugEventArgs("EFT not running."));
-                    process = null;
-                    return;
-                }
-                GameStarted?.Invoke(this, new EventArgs());
-                process = processes.First();
+                        if (!process.HasExited)
+                        {
+                            return;
+                        }
 
-            } catch (Exception ex)
-            {
-                ExceptionThrown?.Invoke(this, new(ex, "watching for EFT process"));
+                        process.Dispose();
+                        process = null;
+                        CurrentProfile = new();
+                        raidInfo = new();
+                        OverviewStatus.SetGameProcess(false);
+                        GameStopped?.Invoke(this, EventArgs.Empty);
+                    }
+
+                    var processes = Process.GetProcessesByName("EscapeFromTarkov");
+                    if (processes.Length == 0)
+                        return;
+
+                    process = processes[0];
+                    foreach (var other in processes.Skip(1))
+                        other.Dispose();
+
+                    DateTimeOffset? startedAt = null;
+                    try
+                    {
+                        startedAt = process.StartTime;
+                    }
+                    catch (InvalidOperationException) { }
+                    catch (System.ComponentModel.Win32Exception) { }
+
+                    raidInfo = new();
+                    OverviewStatus.SetGameProcess(true, startedAt);
+                    GameStarted?.Invoke(this, EventArgs.Empty);
+                }
+                catch (Exception ex)
+                {
+                    ExceptionThrown?.Invoke(this, new(ex, "watching for EFT process"));
+                }
             }
         }
 
@@ -1378,6 +1582,7 @@ namespace TarkovMonitor
 
             if (newType == GameLogType.Application)
             {
+                UpdateProcess();
                 CurrentProfile = new();
             }
             if (newType == GameLogType.Output)
@@ -1394,6 +1599,10 @@ namespace TarkovMonitor
             lock (monitorsGate)
             {
                 Monitors.TryGetValue(newType.Value, out existingMonitor);
+                if (newType == GameLogType.Application && (existingMonitor == null || !InSameLogFolder(existingMonitor, newMon)))
+                {
+                    OverviewStatus.ResetLogSession();
+                }
                 if (existingMonitor != null)
                 {
                     existingMonitor.InitialReadComplete -= LogMonitor_InitialReadComplete;
@@ -1457,6 +1666,7 @@ namespace TarkovMonitor
                 return;
             }
 
+            RecoverOutputTiming(monitor);
             var shouldPublish = false;
             var shouldPublishProfileReady = false;
             lock (initialReadGate)
@@ -1502,6 +1712,7 @@ namespace TarkovMonitor
             {
                 monitors = Monitors.Values.Distinct().ToList();
                 Monitors.Clear();
+                OverviewStatus.ResetLogSession();
                 lock (initialReadGate)
                 {
                     pendingInitialReads.Clear();
@@ -1563,32 +1774,39 @@ namespace TarkovMonitor
         public float QueueTime { get; set; }
         public bool Reconnected { get; set; }
         public Profile Profile { get; set; }
+        public string? RaidProfileId { get; set; }
         public RaidType RaidType { 
-            get
-            {
-                if (this.Profile.Type == ProfileType.PVE)
-                {
-                    return RaidType.PVE;
-                }
-                // if raid hasn't started, we don't have enough info to know what type it is
-                if (StartedTime == null)
-                {
-                    return RaidType.Unknown;
-                }
-
-                // if GameStarting appeared, could be PMC or scav
-                // check time elapsed between the two to account for the PMC countdown
-                if (StartingTime != null && (StartedTime - StartingTime)?.TotalSeconds > 3)
-                {
-                    return RaidType.PMC;
-                }
-
-                // not PMC, so must be scav
-                return RaidType.Scav;
-            }
+            get => Profile.Type == ProfileType.PVE ? RaidType.PVE : CharacterType;
         }
+        internal RaidType CharacterType => ClassifyCharacter(
+            RaidProfileId,
+            Profile?.Id,
+            StartedTime - StartingTime,
+            allowTimingFallback: StartedTime != null);
+
+        // Prefer comparing the raid's character Profileid against the selected PMC ProfileId:
+        // EFT uses a distinct character Profileid for Scav raids even when a fresh server has
+        // a 10+ second GameStarting countdown (e.g. PvE Streets Scav). Fall back to deployment
+        // countdown timing when profile IDs are unavailable (such as offline/local raids).
+        internal static RaidType ClassifyCharacter(
+            string? raidProfileId,
+            string? selectedProfileId,
+            TimeSpan? deploymentTime,
+            bool allowTimingFallback = true)
+        {
+            if (!string.IsNullOrWhiteSpace(raidProfileId) && !string.IsNullOrWhiteSpace(selectedProfileId))
+                return string.Equals(raidProfileId, selectedProfileId, StringComparison.OrdinalIgnoreCase)
+                    ? RaidType.PMC
+                    : RaidType.Scav;
+
+            return allowTimingFallback ? ClassifyCharacter(deploymentTime) : RaidType.Unknown;
+        }
+
+        internal static RaidType ClassifyCharacter(TimeSpan? deploymentTime) =>
+            deploymentTime?.TotalSeconds > 3 ? RaidType.PMC : RaidType.Scav;
         public DateTime? StartingTime { get; set; }
         public DateTime? StartedTime { get; set; }
+        public DateTime? StoppingTime { get; set; }
         public DateTime? EndedTime { get; set; }
         public List<string> Screenshots { get; set; } = new();
         public RaidInfo()
@@ -1624,6 +1842,7 @@ namespace TarkovMonitor
 	{
 		public string Map { get; set; }
 		public string? RaidId { get; set; }
+        public DateTimeOffset? OccurredAt { get; set; }
 	}
     public class RaidInfoEventArgs : EventArgs
     {

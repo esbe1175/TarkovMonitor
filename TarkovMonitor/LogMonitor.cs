@@ -10,7 +10,7 @@ namespace TarkovMonitor
         public event EventHandler<NewLogDataEventArgs> NewLogData;
         public event EventHandler<ExceptionEventArgs> Exception;
         private bool cancel;
-        private int MaxBufferLength = 1024;
+        private const int ReadBufferSize = 64 * 1024;
 
         public LogMonitor(string path, GameLogType logType)
         {
@@ -28,8 +28,10 @@ namespace TarkovMonitor
                 {
                     try
                     {
-                        // if not reading from start, we read new log entries starting after the initial state of the log
-                        fileBytesRead = new FileInfo(this.Path).Length;
+                        // Use a shared FileStream instead of FileInfo.Length because Windows NTFS
+                        // can report stale cached directory sizes while EFT holds the file open.
+                        using var initialStream = new FileStream(this.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        fileBytesRead = initialStream.Length;
                         InitialReadComplete?.Invoke(this, new());
                     }
                     catch (Exception ex)
@@ -41,39 +43,33 @@ namespace TarkovMonitor
                     }
                 }
 
+                var buffer = new byte[ReadBufferSize];
                 while (true)
                 {
                     if (cancel) break;
                     try
                     {
-                        var fileSize = new FileInfo(this.Path).Length;
+                        using var fs = new FileStream(this.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        var fileSize = fs.Length;
                         if (fileSize > fileBytesRead)
                         {
-                            //System.Diagnostics.Debug.WriteLine($"{this.Type} log has {fileSize - fileBytesRead} new bytes");
-                            using var fs = new FileStream(this.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                             fs.Seek(fileBytesRead, SeekOrigin.Begin);
-                            var buffer = new byte[MaxBufferLength];
-                            var chunks = new List<string>();
-                            //System.Diagnostics.Debug.WriteLine($"{this.Type} reading new byte chunk");
-                            var bytesRead = fs.Read(buffer, 0, buffer.Length);
-                            var newBytesRead = 0;
-                            while (bytesRead > 0)
+                            using var payload = new MemoryStream((int)Math.Min(fileSize - fileBytesRead, int.MaxValue));
+                            var newBytesRead = 0L;
+                            int bytesRead;
+                            while ((bytesRead = fs.Read(buffer, 0, buffer.Length)) > 0)
                             {
+                                payload.Write(buffer, 0, bytesRead);
                                 newBytesRead += bytesRead;
-                                //System.Diagnostics.Debug.WriteLine($"{this.Type} read {bytesRead} byte chunk");
-                                var text = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-
-                                chunks.Add(text);
-                                //System.Diagnostics.Debug.WriteLine($"{this.Type} reading new byte chunk (in loop)");
-                                bytesRead = fs.Read(buffer, 0, buffer.Length);
                             }
-                            //System.Diagnostics.Debug.WriteLine($"{this.Type} log read {newBytesRead} new bytes");
-                            NewLogData?.Invoke(this, new NewLogDataEventArgs { Type = this.Type, Data = string.Join("", chunks.ToArray()), InitialRead = fileBytesRead == 0 });
-                            if (fileBytesRead == 0)
+                            var text = Encoding.UTF8.GetString(payload.GetBuffer(), 0, (int)payload.Length);
+                            var isInitialRead = fileBytesRead == 0;
+                            fileBytesRead += newBytesRead;
+                            NewLogData?.Invoke(this, new NewLogDataEventArgs { Type = this.Type, Data = text, InitialRead = isInitialRead });
+                            if (isInitialRead)
                             {
                                 InitialReadComplete?.Invoke(this, new());
                             }
-                            fileBytesRead += newBytesRead;
                         }
                     }
                     catch (Exception ex) {
@@ -81,7 +77,7 @@ namespace TarkovMonitor
                         Exception?.Invoke(this, new(ex, $"reading {this.Type} log data"));
                     }
 
-                    Thread.Sleep(Type == GameLogType.Output ? 250 : 5000);
+                    Thread.Sleep(Type == GameLogType.Output ? 250 : 1000);
                 }
             });
         }

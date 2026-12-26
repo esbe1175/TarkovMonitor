@@ -1,13 +1,15 @@
 window.floatingTimerPanel = (() => {
     const initializedElements = new WeakSet();
+    let panelId;
 
     function clamp(element, left, top) {
         const maximumLeft = Math.max(0, window.innerWidth - element.offsetWidth);
-        const maximumTop = Math.max(0, window.innerHeight - element.offsetHeight);
+        const minimumTop = document.querySelector(".window-app-bar")?.getBoundingClientRect().bottom ?? 0;
+        const maximumTop = Math.max(minimumTop, window.innerHeight - element.offsetHeight);
 
         return {
             left: Math.min(Math.max(0, left), maximumLeft),
-            top: Math.min(Math.max(0, top), maximumTop)
+            top: Math.min(Math.max(minimumTop, top), maximumTop)
         };
     }
 
@@ -19,18 +21,27 @@ window.floatingTimerPanel = (() => {
         element.style.bottom = "auto";
     }
 
+    function keepInViewport(element) {
+        if (!element.style.left || element.style.left === "auto") return;
+        const { left, top } = element.getBoundingClientRect();
+        const bounded = clamp(element, left, top);
+        if (bounded.left !== left || bounded.top !== top) applyPosition(element, bounded);
+    }
+
     function initialize(elementId) {
         const element = document.getElementById(elementId);
         if (!element) return;
 
+        panelId = elementId;
+        keepInViewport(element);
         if (initializedElements.has(element)) return;
-        initializedElements.add(element);
 
         const handle = element.querySelector(".floating-timer-panel__handle");
         if (!handle) return;
 
+        initializedElements.add(element);
         handle.addEventListener("pointerdown", event => {
-            if (event.target.closest("button")) return;
+            if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
 
             const rectangle = element.getBoundingClientRect();
             const offsetX = event.clientX - rectangle.left;
@@ -44,17 +55,8 @@ window.floatingTimerPanel = (() => {
                 });
             };
 
-            const finish = finishEvent => {
-                handle.releasePointerCapture(finishEvent.pointerId);
-                handle.removeEventListener("pointermove", move);
-                handle.removeEventListener("pointerup", finish);
-                handle.removeEventListener("pointercancel", finish);
-
-            };
-
             handle.addEventListener("pointermove", move);
-            handle.addEventListener("pointerup", finish);
-            handle.addEventListener("pointercancel", finish);
+            handle.addEventListener("lostpointercapture", () => handle.removeEventListener("pointermove", move), { once: true });
         });
     }
 
@@ -62,11 +64,16 @@ window.floatingTimerPanel = (() => {
         const element = document.getElementById(elementId);
         if (!element) return;
 
-        element.style.left = "auto";
-        element.style.top = "auto";
-        element.style.right = "20px";
-        element.style.bottom = "20px";
+        element.style.removeProperty("left");
+        element.style.removeProperty("top");
+        element.style.removeProperty("right");
+        element.style.removeProperty("bottom");
     }
+
+    window.addEventListener("resize", () => {
+        const element = panelId && document.getElementById(panelId);
+        if (element) keepInViewport(element);
+    });
 
     return { initialize, reset };
 })();

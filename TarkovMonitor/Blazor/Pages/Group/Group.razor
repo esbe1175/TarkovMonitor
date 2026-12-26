@@ -1,80 +1,108 @@
-﻿@page "/group"
-@using System.Diagnostics
+@page "/group"
 @using TarkovMonitor.GroupLoadout
-@inject GameWatcher eft
-@inject GroupManager groupManager
+@inject GroupManager GroupManager
 @inject LocalizationService LocalizationService
 @layout AppLayout
 @implements IDisposable
 
-<MudGrid Class="pa-3" Spacing="0">
-	<MudItem xs="12">
-        @if (groupManager.GroupMembers.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info">@LocalizationService.GetString("YouArentInAGroupOrHavePartyMembersYet")</MudAlert>
-        }else{
-            <MudTabs Elevation="3" Rounded="true" Centered="true">
-                @foreach (KeyValuePair<string, GroupMember> member in groupManager.GroupMembers)
-                {
-                    <MudTabPanel Text="@member.Key" Icon="@Icons.Material.Filled.Person" PanelClass="pa-3">
-                        <div class="d-flex justify-space-between align-center">
-                            <div class="d-flex align-center"><LevelIcon Level="@member.Value.Loadout.Info.Level" Width="48" /><MudText Typo="Typo.h4">@member.Value.Loadout.Info.Level</MudText></div>
-                            <div><MudText Typo="Typo.h4">@member.Value.Loadout.Info.Nickname</MudText></div>
-                            <div><MudText Typo="Typo.h4">@member.Value.Loadout.Info.Side.ToUpper()</MudText></div>
-                        </div>
-                        <div>
-                            @foreach (LoadoutItem item in parentItems(member.Value.Loadout.Equipment.Items))
-                            {
+<div class="tm-page">
+    <header class="tm-page-header">
+        <h1>@LocalizationService.GetString("Group")</h1>
+    </header>
 
-                                <LoadoutRecursor Loadout="@member.Value.Loadout.Equipment.Items" Item="item" />
+    @if (GroupManager.GroupMembers.Count == 0)
+    {
+        <div class="tm-panel group-empty">
+            <MudIcon Icon="@Icons.Material.Outlined.Group" aria-hidden="true" />
+            <p>@LocalizationService.GetString("YouArentInAGroupOrHavePartyMembersYet")</p>
+        </div>
+    }
+    else
+    {
+        <section class="tm-panel group-members" aria-label="@LocalizationService.GetString("Group")">
+            <MudTabs Elevation="0">
+                @foreach (var entry in GroupManager.GroupMembers)
+                {
+                    var loadout = entry.Value.Loadout;
+                    var items = loadout?.Equipment?.Items ?? [];
+                    var equipment = GetTopLevelItems(items);
+                    <MudTabPanel @key="entry.Key" Text="@entry.Key">
+                        <div class="group-loadout">
+                            <header class="group-member-header">
+                                @if (loadout?.Info is { } info)
+                                {
+                                    <div class="group-member-level">
+                                        <span aria-hidden="true"><LevelIcon Level="@info.Level" Width="36" /></span>
+                                        <span class="tm-visually-hidden">Level</span>
+                                        <span>@info.Level</span>
+                                    </div>
+                                    <div>
+                                        <h2>@entry.Key</h2>
+                                        <p>@info.Side</p>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <h2>@entry.Key</h2>
+                                }
+                            </header>
+                            @if (equipment.Length == 0)
+                            {
+                                <p class="group-no-equipment">No loadout received.</p>
+                            }
+                            else
+                            {
+                                <ul class="group-items">
+                                    @foreach (var item in equipment)
+                                    {
+                                        <li @key="item._id">
+                                            <LoadoutRecursor Loadout="@items" Item="@item" />
+                                        </li>
+                                    }
+                                </ul>
                             }
                         </div>
                     </MudTabPanel>
                 }
             </MudTabs>
-        }
-	</MudItem>
-</MudGrid>
+        </section>
+    }
+</div>
 
 @code {
-    [CascadingParameter(Name="AppLayout")]
-    public AppLayout AppLayout { get; set; }
+    [CascadingParameter(Name = "AppLayout")]
+    public AppLayout AppLayout { get; set; } = default!;
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
-    }
-
-    protected override void OnParametersSet()
-    {
-        base.OnParametersSet();
+        GroupManager.GroupMemberChanged += OnGroupMemberChanged;
+        TarkovDev.ApiDataLoaded += OnItemDataLoaded;
     }
 
     protected override void OnAfterRender(bool firstRender)
     {
-        base.OnAfterRender(firstRender);
         if (firstRender)
         {
             AppLayout.SetTitle(LocalizationService.GetString("Group"));
-            groupManager.GroupMemberChanged += OnGroupMemberChanged;
         }
     }
 
-    public LoadoutItem[] parentItems(LoadoutItem[] loadout)
+    private static LoadoutItem[] GetTopLevelItems(LoadoutItem[] items)
     {
-        LoadoutItem defaultInventory = loadout.Where(i => i._tpl == "55d7217a4bdc2d86028b456d").First();
-        LoadoutItem pocketInventory = loadout.Where(i => i._tpl == "627a4e6b255f7527fb05a0f6" || i._tpl == "557ffd194bdc2d28148b457f").FirstOrDefault();
-        return loadout.Where(i => (i.parentId == defaultInventory._id || i.parentId == pocketInventory?._id) && i._id != pocketInventory?._id).ToArray();
+        var inventory = items.FirstOrDefault(item => item._tpl == "55d7217a4bdc2d86028b456d");
+        var pockets = items.FirstOrDefault(item => item._tpl is "627a4e6b255f7527fb05a0f6" or "557ffd194bdc2d28148b457f");
+        return items.Where(item => item != pockets &&
+            ((inventory != null && item.parentId == inventory._id) ||
+             (pockets != null && item.parentId == pockets._id))).ToArray();
     }
 
-    // React to GroupManager update events
-    public void OnGroupMemberChanged(object? sender, GroupMemberChangedArgs e)
+    private void OnGroupMemberChanged(object? sender, GroupMemberChangedArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    private void OnItemDataLoaded(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
     {
-        InvokeAsync(StateHasChanged);
+        GroupManager.GroupMemberChanged -= OnGroupMemberChanged;
+        TarkovDev.ApiDataLoaded -= OnItemDataLoaded;
     }
-
-	public void Dispose()
-	{
-	}
-
 }

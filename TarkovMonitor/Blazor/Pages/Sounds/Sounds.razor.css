@@ -1,0 +1,186 @@
+.sound-page { container-type: inline-size; }
+
+.sound-panel {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1rem 1.15rem;
+    max-width: 62rem;
+}
+
+.sound-panel + .sound-panel {
+    margin-top: 1rem;
+}
+
+.sound-panel h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.sound-panel p {
+    margin: 0;
+    color: var(--tm-muted);
+    font-size: 0.82rem;
+}
+
+.sound-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+}
+
+.sound-panel-heading h2 {
+    margin-bottom: 0.25rem;
+}
+
+.sound-playback-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 0.95rem 1.35rem;
+}
+
+.sound-field {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--tm-muted);
+    font-size: 0.83rem;
+}
+
+.sound-control {
+    min-width: 0;
+    min-height: 2.15rem;
+    padding: 0.26rem 0.55rem;
+    color: var(--tm-text);
+    background: var(--tm-raised);
+    border: 1px solid var(--tm-border);
+    border-radius: 0.45rem;
+    color-scheme: dark;
+    font: inherit;
+}
+
+.sound-control:hover:not([aria-disabled="true"]) {
+    border-color: var(--tm-muted);
+}
+
+.sound-control:focus-visible,
+.sound-panel input:focus-visible {
+    outline: 2px solid var(--tm-accent);
+    outline-offset: 2px;
+}
+
+.sound-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sound-button[aria-disabled="true"] {
+    opacity: 0.62;
+    cursor: default;
+}
+
+.sound-remove {
+    min-width: 2.15rem;
+    padding: 0;
+}
+
+.sound-volume {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.15rem;
+}
+
+.sound-volume input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.sound-volume output {
+    min-width: 3.2em;
+    color: var(--tm-text);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.sound-panel input {
+    accent-color: var(--tm-accent);
+}
+
+.sound-cue-list {
+    margin: 0 -1.15rem;
+}
+
+.sound-cue-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+    align-items: center;
+    gap: 0.55rem 1rem;
+    padding: 0.55rem 1.15rem;
+    border-top: 1px solid var(--tm-border);
+}
+
+.sound-cue-row:last-child {
+    border-bottom: 1px solid var(--tm-border);
+}
+
+.sound-cue-title {
+    font-size: 0.9rem;
+    font-weight: 550;
+}
+
+.sound-cue-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+}
+
+.sound-cue-controls select {
+    width: min(9.75rem, 100%);
+}
+
+.sound-checkbox {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 1.8rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.sound-checkbox input {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin: 0;
+}
+
+.sound-checkbox + p {
+    margin-top: -0.65rem;
+    padding-inline-start: 1.6rem;
+}
+
+.sound-error {
+    margin-bottom: 1rem;
+    padding: 0.65rem 0.85rem;
+    color: var(--tm-danger, #f8acac);
+    background: var(--tm-surface);
+    border: 1px solid var(--tm-border);
+    border-radius: 0.45rem;
+}
+
+@container (max-width: 33rem) {
+    .sound-cue-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -12,12 +12,13 @@ namespace TarkovMonitor
         // notified when a user-required send cannot complete, not when an
         // otherwise recoverable receive loop loses its peer.
         public static event EventHandler<SocketConnectionIncidentEventArgs>? ConnectionInterrupted;
-        public static event EventHandler<bool>? BrowserConnectedUpdate;
+        private static event Action<ConnectionState, bool>? BrowserConnectedUpdate;
 
         private const string wsUrl = "wss://socket.tarkov.dev";
         private const int ReceiveBufferSize = 4096;
         private const int MaxMessageBytes = 64 * 1024;
         private const int MaxReconnectBackoffSeconds = 60;
+        private static readonly TimeSpan BrowserProbeTimeout = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan[] ReconnectBackoff =
         {
             TimeSpan.Zero,
@@ -35,6 +36,7 @@ namespace TarkovMonitor
 
         private static readonly SemaphoreSlim lifecycleGate = new(1, 1);
         private static readonly SemaphoreSlim sendBatchGate = new(1, 1);
+        private static readonly SemaphoreSlim browserProbeGate = new(1, 1);
         private static readonly SemaphoreSlim socketSendGate = new(1, 1);
         private static readonly object stateLock = new();
         private static readonly System.Timers.Timer idleTimer = new()
@@ -205,11 +207,13 @@ namespace TarkovMonitor
                 : null;
         }
 
-        private static async Task<ConnectionState> EnsureConnectedAsync(string remoteId)
+        private static async Task<ConnectionState> EnsureConnectedAsync(string remoteId, CancellationToken cancellationToken = default,
+            bool forBrowserProbe = false)
         {
-            await lifecycleGate.WaitAsync().ConfigureAwait(false);
+            await lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (IsStopping())
                 {
                     throw new OperationCanceledException("The socket client is stopping.");
@@ -221,7 +225,8 @@ namespace TarkovMonitor
                 {
                     if (currentState is { } openState
                         && IsOpen(openState.Socket)
-                        && !openState.ExpectedClose)
+                        && !openState.ExpectedClose
+                        && (!forBrowserProbe || (openState.RemoteId == remoteId && !openState.BrowserProbeAbandoned)))
                     {
                         return openState;
                     }
@@ -244,7 +249,7 @@ namespace TarkovMonitor
                 }
 
                 var client = new ClientWebSocket();
-                var connectCancellation = new CancellationTokenSource();
+                var connectCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var endpoint = CreateSocketEndpoint(socketEndpoint, remoteId);
                 var clientIdentity = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}/{System.Reflection.Assembly.GetExecutingAssembly().GetName().Version}";
                 client.Options.SetRequestHeader("User-Agent", clientIdentity);
@@ -273,8 +278,9 @@ namespace TarkovMonitor
                 try
                 {
                     await client.ConnectAsync(endpoint, connectCancellation.Token).ConfigureAwait(false);
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
-                catch (Exception) when (IsStopping())
+                catch (Exception) when (IsStopping() || cancellationToken.IsCancellationRequested)
                 {
                     client.Dispose();
                     throw;
@@ -301,7 +307,7 @@ namespace TarkovMonitor
                 ConnectionState state;
                 lock (stateLock)
                 {
-                    state = new ConnectionState(client, new CancellationTokenSource(), ++nextGeneration);
+                    state = new ConnectionState(client, new CancellationTokenSource(), ++nextGeneration, remoteId);
                     if (stopping)
                     {
                         state.ExpectedClose = true;
@@ -417,13 +423,14 @@ namespace TarkovMonitor
 
             try
             {
-                var message = JsonNode.Parse(payload.GetBuffer().AsSpan(0, checked((int)payload.Length)));
-                if (message?["type"]?.ToString() != "ping")
+                var message = JsonNode.Parse(payload.GetBuffer().AsSpan(0, checked((int)payload.Length))) as JsonObject;
+                var type = message?["type"]?.ToString();
+                if (type != "ping")
                 {
-                    if (message?["type"].ToString() == "connectionStatus")
+                    if (type == "connectionStatus" && message?["data"] is JsonObject status
+                        && status["connected"] is JsonValue value && value.TryGetValue<bool>(out var connected))
                     {
-                        bool connected = message?["data"]?.AsObject()?["connected"]?.GetValue<bool>() ?? false;
-                        BrowserConnectedUpdate?.Invoke(message, connected);
+                        BrowserConnectedUpdate?.Invoke(state, connected);
                     }
                     return true;
                 }
@@ -454,10 +461,15 @@ namespace TarkovMonitor
             return true;
         }
 
-        private static async Task SendSocketMessageAsync(ConnectionState state, JsonNode payload)
+        private static async Task SendSocketMessageAsync(ConnectionState state, JsonNode payload, CancellationToken cancellationToken = default)
         {
             var bytes = Encoding.UTF8.GetBytes(payload.ToJsonString());
-            await socketSendGate.WaitAsync(state.Cancellation.Token).ConfigureAwait(false);
+            var stateToken = state.Cancellation.Token;
+            using var linkedCancellation = cancellationToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(stateToken, cancellationToken)
+                : null;
+            var sendToken = linkedCancellation?.Token ?? stateToken;
+            await socketSendGate.WaitAsync(sendToken).ConfigureAwait(false);
             try
             {
                 if (!IsCurrentOpenState(state))
@@ -465,7 +477,7 @@ namespace TarkovMonitor
                     throw new WebSocketException("The Tarkov.dev socket is no longer open.");
                 }
 
-                await state.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, state.Cancellation.Token).ConfigureAwait(false);
+                await state.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, sendToken).ConfigureAwait(false);
             }
             finally
             {
@@ -800,36 +812,91 @@ namespace TarkovMonitor
             };
         }
 
-        public static Task<bool> BrowserIsConnected()
+        public static async Task<bool> BrowserIsConnected(CancellationToken cancellationToken = default)
         {
-            JsonObject payload = new()
+            cancellationToken.ThrowIfCancellationRequested();
+            var remoteId = Properties.Settings.Default.remoteId;
+            if (string.IsNullOrWhiteSpace(remoteId))
+                return false;
+
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            deadline.CancelAfter(BrowserProbeTimeout);
+            try
             {
-                ["type"] = "isConnected",
-            };
-            TaskCompletionSource<bool> tcs = new();
-            EventHandler<bool> handler = null;
-            handler = (sender, e) =>
-            {
-                BrowserConnectedUpdate -= handler;
-                tcs.TrySetResult(e);
-            };
-            BrowserConnectedUpdate += handler;
-            System.Timers.Timer timeout = new() {
-                AutoReset = false,
-                Interval = TimeSpan.FromSeconds(10).TotalMilliseconds,
-                Enabled = true,
-            };
-            timeout.Elapsed += (sender, e) => {
-                if (tcs.Task.IsCompleted)
+                await browserProbeGate.WaitAsync(deadline.Token).ConfigureAwait(false);
+                try
                 {
-                    return;
+                    return await ProbeBrowserConnectionAsync(remoteId, deadline.Token).ConfigureAwait(false);
                 }
-                BrowserConnectedUpdate -= handler;
-                tcs.TrySetResult(false);
-            };
-            timeout.Start();
-            Send(payload);
-            return tcs.Task;
+                finally
+                {
+                    browserProbeGate.Release();
+                }
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        private static async Task<bool> ProbeBrowserConnectionAsync(string remoteId, CancellationToken cancellationToken)
+        {
+            ConnectionState? probeState = null;
+            var requestStarted = false;
+            var reply = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void SetReply(ConnectionState state, bool connected)
+            {
+                if (ReferenceEquals(state, probeState))
+                    reply.TrySetResult(connected);
+            }
+
+            try
+            {
+                await sendBatchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    if (Properties.Settings.Default.remoteId != remoteId)
+                        return false;
+
+                    probeState = await EnsureConnectedAsync(remoteId, cancellationToken, forBrowserProbe: true).ConfigureAwait(false);
+                    if (Properties.Settings.Default.remoteId != remoteId)
+                        return false;
+
+                    BrowserConnectedUpdate += SetReply;
+                    requestStarted = true;
+                    await SendSocketMessageAsync(probeState, new JsonObject
+                    {
+                        ["type"] = "isConnected",
+                        ["sessionID"] = remoteId,
+                    }, cancellationToken).ConfigureAwait(false);
+                    ResetIdleTimer();
+                    MarkRecovered();
+                }
+                finally
+                {
+                    sendBatchGate.Release();
+                }
+
+                using var replyCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, probeState.Cancellation.Token);
+                var connected = await reply.Task.WaitAsync(replyCancellation.Token).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return connected && Properties.Settings.Default.remoteId == remoteId && IsCurrentOpenState(probeState);
+            }
+            catch (Exception exception) when (exception is WebSocketException or IOException or ObjectDisposedException or HttpRequestException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!IsStopping())
+                    MarkSendFailure(probeState, exception);
+                return false;
+            }
+            finally
+            {
+                BrowserConnectedUpdate -= SetReply;
+                // This reply has no request ID. Use a fresh socket for the
+                // next probe so a late reply cannot be mistaken for its own.
+                if (probeState != null && requestStarted && !reply.Task.IsCompleted)
+                    probeState.BrowserProbeAbandoned = true;
+            }
         }
 
         private sealed class ConnectionState
@@ -837,15 +904,18 @@ namespace TarkovMonitor
             public ClientWebSocket Socket { get; }
             public CancellationTokenSource Cancellation { get; }
             public int Generation { get; }
+            public string RemoteId { get; }
             public bool ExpectedClose { get; set; }
+            public bool BrowserProbeAbandoned { get; set; }
             public Task? ReceiveTask { get; set; }
             public int Disposed;
 
-            public ConnectionState(ClientWebSocket socket, CancellationTokenSource cancellation, int generation)
+            public ConnectionState(ClientWebSocket socket, CancellationTokenSource cancellation, int generation, string remoteId)
             {
                 Socket = socket;
                 Cancellation = cancellation;
                 Generation = generation;
+                RemoteId = remoteId;
             }
         }
 

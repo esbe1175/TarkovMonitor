@@ -1,95 +1,82 @@
-﻿@page "/raw"
+@page "/raw"
 @using System.Diagnostics
 @inject GameWatcher eft
+@inject LogRepository LogRepository
 @inject IDialogService DialogService
 @inject LocalizationService LocalizationService
 @layout AppLayout
 @implements IDisposable
 
-
-<MudGrid Class="pa-0" Spacing="0" Style="position:relative;">
-	<MudItem xs="12">
-        <MudPaper Class="app-surface pa-2 ma-2 mx-4" Elevation="3">
-            <LogBoard>
-            </LogBoard>
-        </MudPaper>
-    </MudItem>
-    @if (DebugMode() || LogsFolderSet())
-    {
-        <div class="tm-menu-host">
-            <MudMenu AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight" RelativeWidth="DropdownWidth.Adaptive" PopoverFixed="false" Modal="false" Dense="true" MaxHeight="280" Class="tm-menu" PopoverClass="tm-menu-popover" ListClass="tm-menu-list">
-                <ActivatorContent>
-                    <MudFab Color="Color.Secondary" StartIcon="@Icons.Material.Filled.Add" Size="Size.Small" Class="tm-menu-activator" aria-label="@LocalizationService.GetString("LogActions")" />
-                </ActivatorContent>
-                <ChildContent>
-                    @if(DebugMode())
-                    {
-                        <MudMenuItem @onclick="OpenCustomDialog">@LocalizationService.GetString("CustomLogData")</MudMenuItem>
-                        <MudMenuItem @onclick="OpenForceReadDialog">@LocalizationService.GetString("ReadPreviousLogs")</MudMenuItem>
-                    }
-                    @if(LogsFolderSet())
-                    {
-                        <MudMenuItem @onclick="OpenLogsFolder">@LocalizationService.GetString("OpenLogsFolder")</MudMenuItem>
-                    }
-                </ChildContent>
-            </MudMenu>
+<div class="tm-page">
+    <header class="tm-page-header raw-logs-header">
+        <div>
+            <h1>@LocalizationService.GetString("RawLogs")</h1>
+            <p>Game log data captured during this app session.</p>
         </div>
-    }
-</MudGrid>
+        <div class="raw-logs-actions">
+            @if (Debugger.IsAttached)
+            {
+                <MudButton Variant="Variant.Text" OnClick="OpenCustomDialog">
+                    @LocalizationService.GetString("CustomLogData")
+                </MudButton>
+                <MudButton Variant="Variant.Text" OnClick="OpenForceReadDialog">
+                    @LocalizationService.GetString("ReadPreviousLogs")
+                </MudButton>
+            }
+            @if (!string.IsNullOrEmpty(eft.CurrentLogsFolder))
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.FolderOpen" OnClick="OpenLogsFolder">
+                    @LocalizationService.GetString("OpenLogsFolder")
+                </MudButton>
+            }
+        </div>
+    </header>
+
+    <LogBoard />
+</div>
 
 @code {
-    [CascadingParameter(Name="AppLayout")]
-    public AppLayout AppLayout { get; set; }
-
-    //private int messageCount = 0;
-
-    private void OpenCustomDialog()
-    {
-        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.ExtraLarge, FullWidth = true };
-        DialogService.ShowAsync<CustomLogDialog>(LocalizationService.GetString("ProcessCustomLogData"), options);
-    }
-
-    private void OpenForceReadDialog()
-    {
-        var options = new DialogOptions { CloseOnEscapeKey = false, BackdropClick = false, MaxWidth = MaxWidth.ExtraLarge, FullWidth = true };
-        DialogService.ShowAsync<ForceReadDialog>(LocalizationService.GetString("ReadPastLogsTitle"), options);
-    }
-
-    private void OpenLogsFolder()
-    {
-        Process.Start("explorer.exe", eft.CurrentLogsFolder);
-    }
+    [CascadingParameter(Name = "AppLayout")]
+    public AppLayout AppLayout { get; set; } = default!;
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
-    }
-
-    protected override void OnParametersSet()
-    {
-        base.OnParametersSet();
+        LogRepository.newLog += OnLogAdded;
+        eft.GameStopped += OnGameStopped;
     }
 
     protected override void OnAfterRender(bool firstRender)
     {
-        base.OnAfterRender(firstRender);
         if (firstRender)
         {
             AppLayout.SetTitle(LocalizationService.GetString("RawLogs"));
         }
     }
 
+    private Task OpenCustomDialog() => DialogService.ShowAsync<CustomLogDialog>(
+        LocalizationService.GetString("CustomLogData"),
+        new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Medium, FullWidth = true });
+
+    private Task OpenForceReadDialog() => DialogService.ShowAsync<ForceReadDialog>(
+        LocalizationService.GetString("ReadPreviousLogs"),
+        new DialogOptions { CloseOnEscapeKey = false, BackdropClick = false, MaxWidth = MaxWidth.Medium, FullWidth = true });
+
+    private void OpenLogsFolder()
+    {
+        var folder = eft.CurrentLogsFolder;
+        if (Directory.Exists(folder))
+        {
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+    }
+
+    private void OnLogAdded(object? sender, NewLogLineArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    private void OnGameStopped(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
     public void Dispose()
     {
-    }
-
-    private bool DebugMode()
-    {
-        return Debugger.IsAttached;
-    }
-
-    private bool LogsFolderSet()
-    {
-        return eft.CurrentLogsFolder != "";
+        LogRepository.newLog -= OnLogAdded;
+        eft.GameStopped -= OnGameStopped;
     }
 }

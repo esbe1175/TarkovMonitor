@@ -1,74 +1,52 @@
 ﻿@inherits LayoutComponentBase
-@inject IJSRuntime JSRuntime;
-<MudThemeProvider Theme="currentTheme"/>
-<MudPopoverProvider/>
-<MudDialogProvider/>
-<MudSnackbarProvider/>
 
-<CascadingValue Value="currentTheme">
-    @Body
-</CascadingValue>
+<MudThemeProvider Theme="theme" IsDarkMode="true" ObserveSystemDarkModeChange="false" DefaultScrollbar="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+@Body
 
 @code {
-
-	protected override void OnInitialized()
-	{
-		currentTheme = defaultTheme;
-	}
-
-	MudTheme currentTheme = new();
-
-	MudTheme defaultTheme = new()
-	{
-		PaletteLight = new PaletteLight()
-		{
-			Black = "#27272f",
-			Background = "#c7c5b3",
-			BackgroundGray = "#27272f",
-			Surface = "#373740",
-			DrawerBackground = "#2f2f2d",
-			DrawerText = "rgba(255,255,255, 0.50)",
-			DrawerIcon = "rgba(255,255,255, 0.50)",
-			AppbarBackground = "#2f2f2d",
-			AppbarText = "rgba(255,255,255, 0.70)",
-			TextPrimary = "rgba(255,255,255, 0.70)",
-			TextSecondary = "rgba(255,255,255, 0.50)",
-			ActionDefault = "#adadb1",
-			ActionDisabled = "rgba(255,255,255, 0.26)",
-			ActionDisabledBackground = "rgba(255,255,255, 0.12)",
-			Divider = "rgba(255,255,255, 0.12)",
-			DividerLight = "rgba(255,255,255, 0.06)",
-			TableLines = "rgba(255,255,255, 0.12)",
-			LinesDefault = "rgba(255,255,255, 0.12)",
-			LinesInputs = "rgba(255,255,255, 0.3)",
-			TextDisabled = "rgba(255,255,255, 0.2)",
-			Secondary = "#5f553b",
-			SecondaryLighten= "#988a66"
-		},
-		PaletteDark = new PaletteDark()
-		{
-			Black = "#27272f",
-			Background = "#c7c5b3",
-			BackgroundGray = "#27272f",
-			Surface = "#1e1e1e",
-			DrawerBackground = "#2f2f2d",
-			DrawerText = "rgba(255,255,255, 0.50)",
-			DrawerIcon = "rgba(255,255,255, 0.50)",
-			AppbarBackground = "#2f2f2d",
-			AppbarText = "rgba(255,255,255, 0.70)",
-			TextPrimary = "rgba(255,255,255, 0.90)",
-			TextSecondary = "rgba(255,255,255, 0.50)",
-			ActionDefault = "#adadb1",
-			ActionDisabled = "rgba(255,255,255, 0.26)",
-			ActionDisabledBackground = "rgba(255,255,255, 0.12)",
-			Divider = "rgba(255,255,255, 0.12)",
-			DividerLight = "rgba(255,255,255, 0.06)",
-			TableLines = "rgba(255,255,255, 0.12)",
-			LinesDefault = "rgba(255,255,255, 0.12)",
-			LinesInputs = "rgba(255,255,255, 0.3)",
-			TextDisabled = "rgba(255,255,255, 0.2)",
-			Secondary = "#5f553b",
-			SecondaryLighten = "#988a66"
-		},
-	};
+    private static readonly MudTheme theme = new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Black = "#0c0d0e",
+            Background = "#0c0d0e",
+            BackgroundGray = "#101113",
+            Surface = "#131517",
+            DrawerBackground = "#101113",
+            AppbarBackground = "#101113",
+            AppbarText = "#f1f0ed",
+            TextPrimary = "#f1f0ed",
+            TextSecondary = "#a5a8aa",
+            TextDisabled = "#777b7e",
+            Primary = "#e1bc7f",
+            PrimaryContrastText = "#1c150d",
+            Secondary = "#282521",
+            SecondaryContrastText = "#f1f0ed",
+            ActionDefault = "#a5a8aa",
+            ActionDisabled = "#777b7e",
+            ActionDisabledBackground = "#1a1d1f",
+            Divider = "#282a2d",
+            DividerLight = "#202224",
+            TableLines = "#282a2d",
+            LinesDefault = "#282a2d",
+            LinesInputs = "#585b5e",
+            Success = "#a3d8b0",
+            SuccessContrastText = "#101c14",
+            Info = "#9bbdd0",
+            InfoContrastText = "#10191c",
+            Warning = "#e1bc7f",
+            WarningContrastText = "#1c150d",
+            Error = "#ef9e98",
+            ErrorContrastText = "#261110"
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = ["Segoe UI Variable", "Segoe UI", "sans-serif"] },
+            Button = new ButtonTypography { TextTransform = "none", LetterSpacing = "normal", FontWeight = "600" }
+        }
+    };
 }

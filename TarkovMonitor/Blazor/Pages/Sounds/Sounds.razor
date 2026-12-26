@@ -1,278 +1,233 @@
-﻿@page "/sounds"
+@page "/sounds"
 @using System.Diagnostics
-@using NAudio.Wave
-@inject GameWatcher eft
-@inject MessageLog messageLog
-@inject IDialogService DialogService
+@using static TarkovMonitor.Sound
 @inject LocalizationService LocalizationService
+@inject MessageLog MessageLog
 @layout AppLayout
-@implements IDisposable
 
-<MudGrid Class="pa-0" Spacing="0">
-	<MudItem xs="12">
-        <MudPaper Class="app-surface pa-2 ma-2 mx-4" Elevation="3">
-            <MudText Typo="Typo.h6" Class="d-flex align-center"><MudIcon Icon="@Icons.Material.Filled.Speaker" Class="mr-2"/><span class="tm-card-heading-text">@LocalizationService.GetString("Sounds")</span></MudText>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayRaidStart" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@RaidStartSwitch" Label="@LocalizationService.GetString("CustomRaidStartingSound")" Color="Color.Info" Class="d-inline-flex" />
+<div class="tm-page sound-page">
+    <header class="tm-page-header">
+        <h1>@Localize("Sounds")</h1>
+    </header>
+
+    @if (errorMessage is not null)
+    {
+        <div class="sound-error" role="alert">@errorMessage</div>
+    }
+
+    <section class="tm-panel sound-panel" aria-labelledby="sound-playback">
+        <h2 id="sound-playback">Playback</h2>
+        <div class="sound-playback-grid">
+            <div class="sound-field">
+                <label for="sound-output">@Localize("NotificationsPlaybackDevice")</label>
+                <select id="sound-output" class="sound-control" @bind:get="SelectedDevice" @bind:set="SetDevice">
+                    @foreach (var device in playbackDevices)
+                    {
+                        <option value="@device.Key">@device.Value</option>
+                    }
+                </select>
             </div>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayMatchFound" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@MatchFoundSwitch" Label="@LocalizationService.GetString("CustomMatchFoundSound")" Color="Color.Info" Class="d-inline-flex" />
+            <div class="sound-field">
+                <label for="sound-volume">Volume</label>
+                <div class="sound-volume">
+                    <input type="range" id="sound-volume" min="0" max="100" step="1" @bind:get="Volume" @bind:set="SetVolume" />
+                    <output for="sound-volume">@(Volume)%</output>
+                </div>
             </div>
+        </div>
+    </section>
+
+    <section class="tm-panel sound-panel" aria-labelledby="sound-cues">
+        <div class="sound-panel-heading">
             <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayRestartTask" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@RestartTaskSwitch" Label="@LocalizationService.GetString("CustomRestartTasksSound")" Color="Color.Info" Class="d-inline-flex" />
+                <h2 id="sound-cues">Event cues</h2>
+                <p>Radio uses static and a tone until a voice clip is installed.</p>
             </div>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayRunthrough" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@RunthroughSwitch" Label="@LocalizationService.GetString("CustomRunthroughPeriodSound")" Color="Color.Info" Class="d-inline-flex" />
-            </div>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayAirFilterOn" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@AirFilterOnSwitch" Label="@LocalizationService.GetString("CustomAirFilterOnSound")" Color="Color.Info" Class="d-inline-flex" />
-            </div>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayAirFilterOff" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@AirFilterOffSwitch" Label="@LocalizationService.GetString("CustomAirFilterOffSound")" Color="Color.Info" Class="d-inline-flex" />
-            </div>
-            <div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Info" @onclick="PlayScavAvailable" Class="d-inline-flex mr-2"><MudIcon Icon="@Icons.Material.Filled.Audiotrack" Size="Size.Small" /></MudButton>
-                <MudSwitch @bind-Value="@ScavCooldownSwitch" Label="@LocalizationService.GetString("CustomScavCooldownSound")" Color="Color.Info" Class="d-inline-flex" />
-            </div>
-        </MudPaper>
-        
-        <MudPaper Class="app-surface pa-2 ma-2 mx-4" Elevation="3">
-                <MudText Typo="Typo.h6" Class="d-flex align-center"><MudIcon Icon="@Icons.Material.Filled.MusicNote" Class="mr-2"/><span class="tm-card-heading-text">@LocalizationService.GetString("MediaControls")</span></MudText>
-            <div>
-                <MudSwitch @bind-Value="@PauseMediaOnRaidSwitch" Label="@LocalizationService.GetString("PauseMediaOnRaidStart")" Color="Color.Primary" />
-                <MudText Typo="Typo.caption" Class="ml-7">@LocalizationService.GetString("PauseMediaDescription")</MudText>
-            </div>
-        </MudPaper>
-	</MudItem>
-</MudGrid>
+            <button type="button" class="sound-control sound-button" @onclick="OpenRadioFolder">Open radio folder</button>
+        </div>
+
+        <div class="sound-cue-list">
+            @foreach (var cue in Cues)
+            {
+                var mode = GetMode(cue.Type);
+                var hasCustom = HasCustomSound(cue.Type);
+                var title = Localize(cue.Label);
+                var id = $"sound-{cue.Type}";
+
+                <div class="sound-cue-row" @key="cue.Type">
+                    <label class="sound-cue-title" for="@id">@title</label>
+                    <div class="sound-cue-controls">
+                        <select id="@id" class="sound-control" @bind:get="mode" @bind:set="value => ChangeCueMode(cue.Type, value)">
+                            <option value="@SoundMode.Off">Off</option>
+                            <option value="@SoundMode.Tone">Simple tone</option>
+                            <option value="@SoundMode.RadioEnglish">Radio · @Localize("English")</option>
+                            <option value="@SoundMode.RadioRussian">Radio · @Localize("Russian")</option>
+                            @if (hasCustom || mode == SoundMode.Custom)
+                            {
+                                <option value="@SoundMode.Custom">@(hasCustom ? "Custom MP3" : "Custom MP3 unavailable")</option>
+                            }
+                        </select>
+                        <button type="button" class="sound-control sound-button" aria-disabled="@(playingCue is null ? "false" : "true")"
+                                aria-label="@(mode == SoundMode.Off ? $"Preview the default tone for {title}" : $"Preview {title}")"
+                                @onclick="() => PreviewCue(cue.Type)">
+                            <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Small" aria-hidden="true" />
+                            @(playingCue == cue.Type ? "Playing" : "Preview")
+                        </button>
+                        <button type="button" class="sound-control sound-button" aria-label="@(hasCustom ? $"Replace MP3 for {title}" : $"Choose MP3 for {title}")"
+                                @onclick="() => ChooseMp3(cue.Type)">
+                            @(hasCustom ? "Replace MP3" : "Choose MP3")
+                        </button>
+                        @if (hasCustom)
+                        {
+                            <button type="button" class="sound-control sound-button sound-remove" aria-label="@($"Remove custom MP3 for {title}")"
+                                    title="Remove custom MP3" @onclick="() => RemoveMp3(cue.Type)">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-hidden="true" />
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <label class="sound-checkbox">
+            <input type="checkbox" @bind:get="Settings.varyRadioCues" @bind:set="SetRadioVariation" />
+            <span>Vary radio cues</span>
+        </label>
+    </section>
+
+    <section class="tm-panel sound-panel" aria-labelledby="sound-media">
+        <h2 id="sound-media">Media</h2>
+        <label class="sound-checkbox">
+            <input type="checkbox" @bind:get="Settings.pauseMediaOnRaid" @bind:set="SetMediaPause" />
+            <span>Pause media when a raid starts</span>
+        </label>
+        <p>Resume playback when the raid ends.</p>
+    </section>
+</div>
 
 @code {
+    [CascadingParameter(Name = "AppLayout")]
+    public AppLayout? AppLayout { get; set; }
 
-    [CascadingParameter(Name="AppLayout")]
-    public AppLayout AppLayout { get; set; }
+    private static readonly (SoundType Type, string Label)[] Cues =
+    [
+        (SoundType.scav_available, "Scav ready"),
+        (SoundType.match_found, "MatchFoundAudioNotification"),
+        (SoundType.raid_starting, "RaidStartingAudioNotification"),
+        (SoundType.runthrough_over, "RunthroughPeriodAudioReminder"),
+        (SoundType.restart_failed_tasks, "RestartTasksAudioReminder"),
+        (SoundType.quest_items, "QuestItemReminderAudioNotification"),
+        (SoundType.air_filter_on, "Air filter on"),
+        (SoundType.air_filter_off, "Air filter off")
+    ];
 
-    protected override void OnInitialized()
-    {
-        base.OnInitialized();
-    }
+    private static Properties.Settings Settings => Properties.Settings.Default;
+    private Dictionary<int, string> playbackDevices = new();
+    private SoundType? playingCue;
+    private string? errorMessage;
+    private int Volume => Math.Clamp(Settings.notificationVolume, 0, 100);
+    private int SelectedDevice => playbackDevices.ContainsKey(Settings.notificationsDevice) ? Settings.notificationsDevice : -1;
 
-    protected override void OnParametersSet()
-    {
-        base.OnParametersSet();
-    }
+    protected override void OnInitialized() => playbackDevices = GetPlaybackDevices();
 
     protected override void OnAfterRender(bool firstRender)
     {
-        base.OnAfterRender(firstRender);
         if (firstRender)
-        {
-            AppLayout.SetTitle(LocalizationService.GetString("Sounds"));
-        }
+            AppLayout?.SetTitle(Localize("Sounds"));
     }
 
-    public void Dispose()
+    private string Localize(string key) => LocalizationService.GetString(key);
+
+    private void SetDevice(int value) => SaveSetting(() => Settings.notificationsDevice = value);
+    private void SetVolume(int value) => SaveSetting(() => Settings.notificationVolume = value);
+    private void SetRadioVariation(bool value) => SaveSetting(() => Settings.varyRadioCues = value);
+    private void SetMediaPause(bool value) => SaveSetting(() => Settings.pauseMediaOnRaid = value);
+
+    private void SaveSetting(Action change)
     {
+        RunSoundAction("SavePlaybackSettings", "Playback settings could not be saved.", () =>
+        {
+            change();
+            Settings.Save();
+        });
     }
 
-    public void PlayRaidStart()
+    private void ChangeCueMode(SoundType type, SoundMode mode) =>
+        RunSoundAction("SaveCueMode", "The event sound could not be saved.", () => SetMode(type, mode));
+
+    private async Task PreviewCue(SoundType type)
     {
-        Sound.Play("raid_starting");
+        if (playingCue is not null)
+            return;
+
+        if (Volume == 0)
+        {
+            errorMessage = "Raise the volume to preview cues.";
+            return;
+        }
+
+        errorMessage = null;
+        playingCue = type;
+        try
+        {
+            await Preview(type);
+        }
+        catch (Exception exception)
+        {
+            ReportError("PreviewCue", "Could not play the cue. Check the output device and try again.", exception);
+        }
+        finally
+        {
+            playingCue = null;
+        }
     }
 
-    public void PlayMatchFound()
+    private void ChooseMp3(SoundType type)
     {
-        Sound.Play("match_found");
+        using var dialog = new OpenFileDialog
+        {
+            Filter = "MP3 files (*.mp3)|*.mp3",
+            Title = "Choose a notification sound"
+        };
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            return;
+
+        RunSoundAction("ImportCue", "Could not import the sound. Choose a readable MP3 file.", () =>
+        {
+            ImportCustomSound(type, dialog.FileName);
+            SetMode(type, SoundMode.Custom);
+        });
     }
 
-    public void PlayRestartTask()
+    private void RemoveMp3(SoundType type) =>
+        RunSoundAction("RemoveCue", "The custom MP3 could not be removed.", () => RemoveCustomSound(type));
+
+    private void OpenRadioFolder()
     {
-        Sound.Play("restart_failed_tasks");
+        RunSoundAction("OpenRadioFolder", "The radio folder could not be opened.", () =>
+        {
+            Directory.CreateDirectory(Path.Join(RadioSoundsPath, "en"));
+            Directory.CreateDirectory(Path.Join(RadioSoundsPath, "ru"));
+            Process.Start(new ProcessStartInfo(RadioSoundsPath) { UseShellExecute = true })?.Dispose();
+        });
     }
 
-    public void PlayRunthrough()
+    private void RunSoundAction(string operation, string message, Action action)
     {
-        Sound.Play("runthrough_over");
+        errorMessage = null;
+        try
+        {
+            action();
+        }
+        catch (Exception exception)
+        {
+            ReportError(operation, message, exception);
+        }
     }
 
-    public void PlayAirFilterOn()
+    private void ReportError(string operation, string message, Exception exception)
     {
-        Sound.Play("air_filter_on");
-    }
-
-    public void PlayAirFilterOff()
-    {
-        Sound.Play("air_filter_off");
-    }
-
-    public void PlayScavAvailable()
-    {
-        Sound.Play("scav_available");
-    }
-
-    public DialogOptions diagOptions = new DialogOptions { CloseOnEscapeKey = true };
-
-    private OpenFileDialog fileDialog = new OpenFileDialog()
-    {
-        Filter = "MP3 files (*.mp3)|*.mp3"
-    };
-
-    private void SetFileDialogTitle(string titleKey)
-    {
-        fileDialog.Title = LocalizationService.GetString(titleKey);
-        fileDialog.Filter = LocalizationService.GetString("Mp3FilesFilter");
-    }
-
-    public bool PauseMediaOnRaidSwitch
-    {
-        get
-        {
-            return Properties.Settings.Default.pauseMediaOnRaid;
-        }
-        set
-        {
-            Properties.Settings.Default.pauseMediaOnRaid = value;
-            Properties.Settings.Default.Save();
-        }
-    }
-
-    public bool RaidStartSwitch { 
-        get 
-        {
-            return Sound.IsCustom("raid_starting");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundRaidStart");
-            }
-            ToggleCustomSound("raid_starting", value);
-        }
-    }
-
-    public bool MatchFoundSwitch { 
-        get 
-        {
-            return Sound.IsCustom("match_found");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundMatchFound");
-            }
-            ToggleCustomSound("match_found", value);
-        }
-    }
-
-    public bool RestartTaskSwitch
-    {
-        get
-        {
-            return Sound.IsCustom("restart_failed_tasks");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundTaskRestart");
-            }
-            ToggleCustomSound("restart_failed_tasks", value);
-        }
-    }
-
-    public bool RunthroughSwitch
-    {
-        get
-        {
-            return Sound.IsCustom("runthrough_over");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundRunthrough");
-            }
-            ToggleCustomSound("runthrough_over", value);
-        }
-    }
-
-    public bool AirFilterOnSwitch
-    {
-        get
-        {
-            return Sound.IsCustom("air_filter_on");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundAirFilterOn");
-            }
-            ToggleCustomSound("air_filter_on", value);
-        }
-    }
-
-    public bool AirFilterOffSwitch
-    {
-        get
-        {
-            return Sound.IsCustom("air_filter_off");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundAirFilterOff");
-            }
-            ToggleCustomSound("air_filter_off", value);
-        }
-    }
-
-    public bool ScavCooldownSwitch
-    {
-        get
-        {
-            return Sound.IsCustom("scav_available");
-        }
-        set
-        {
-            if (value)
-            {
-                SetFileDialogTitle("SelectSoundScavAvailable");
-            }
-            ToggleCustomSound("scav_available", value);
-        }
-    }
-
-    private void ToggleCustomSound(string key, bool isCustom)
-    {
-        if (isCustom)
-        {
-            var result = fileDialog.ShowDialog();
-            if (result != System.Windows.Forms.DialogResult.OK)
-            {
-                return;
-            }
-            Sound.SetCustomSound(key, fileDialog.FileName);
-        }
-        else
-        {
-            var startedUtc = DateTime.UtcNow;
-            try
-            {
-                Sound.RemoveCustomSound(key);
-            }
-            catch (Exception ex)
-            {
-                messageLog.AddException(new("CustomSoundRemoveFailed"), "TM-FILES-003", "RemoveCustomSound", ex, "Filesystem", "Sounds", durationMilliseconds: DiagnosticsService.ElapsedMilliseconds(startedUtc));
-            }
-        }
+        errorMessage = message;
+        MessageLog.Diagnostics.Capture(new DiagnosticContext("TM-AUDIO-001", operation, "Audio", "Sounds", message), exception);
     }
 }

@@ -1,0 +1,11 @@
+.raw-logs-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.raw-logs-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}

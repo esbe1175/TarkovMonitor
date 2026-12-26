@@ -1,90 +1,169 @@
-﻿@page "/timers"
-@using System.Diagnostics
-@inject TimersManager timersManager
-@inject LocalizationService LocalizationService
+@page "/timers"
 @layout AppLayout
+@using System.Globalization
+@inject TimersManager TimersManager
+@inject LocalizationService LocalizationService
+@inject GameWatcher Watcher
 @implements IDisposable
 
-<MudGrid Class="pa-0" Spacing="0">
-    <MudItem xs="12">
-        <MudPaper Class="app-surface pa-2 ma-2 mx-4" Elevation="3">
-            <MudText Typo="Typo.h6" Class="d-flex align-center"><MudIcon Icon="@Icons.Material.Filled.Timer" Class="mr-2" /><span class="tm-card-heading-text">@LocalizationService.GetString("Timers")</span></MudText>
-            <div class="d-flex align-center mt-2">
-                <MudText Class="mr-2">@LocalizationService.GetString("FloatingTimerPanel")</MudText>
-                <MudChip T="string" Color="@(timersManager.FloatingPanelEnabled ? Color.Success : Color.Default)" Size="Size.Small">
-                    @(timersManager.FloatingPanelEnabled ? LocalizationService.GetString("Enabled") : LocalizationService.GetString("Disabled"))
-                </MudChip>
+@{
+    var isRaidActive = TimersManager.IsRaidActive;
+    var runThroughRemaining = TimersManager.RunThroughRemaining;
+    var scavAvailableAt = TimersManager.ScavAvailableAt;
+    var scavCooldownRemaining = scavAvailableAt - DateTimeOffset.UtcNow;
+    var session = Watcher.OverviewStatus.Snapshot;
+    var scavTransiting = session.IsTransiting && session.TransitRaidType == RaidType.Scav;
+}
+
+<section class="tm-page timers-page" aria-labelledby="timers-title">
+    <header class="tm-page-header">
+        <h1 id="timers-title">@Text("Timers")</h1>
+    </header>
+
+    <div class="timers-grid">
+        <section class="tm-panel timer-panel" aria-labelledby="raid-timers-heading">
+            <div class="timer-panel-header">
+                <h2 id="raid-timers-heading">@Text("RaidTimers")</h2>
+                <span class="timer-status @(isRaidActive ? "timer-status--live" : null)">
+                    @Text(session.IsTransiting ? "Transiting" : isRaidActive ? "InRaid" : "NoActiveRaid")
+                </span>
             </div>
-            <MudText Typo="Typo.caption">@LocalizationService.GetString("TimersShown", FloatingPanelTimerSummary)</MudText>
-            <MudList T="string">
-                <MudListItem>@LocalizationService.GetString("TimeInRaid"): @FormatTimer(TimeInRaidTime)</MudListItem>
-                <MudListItem>@LocalizationService.GetString("RunthroughPeriod"): @FormatTimer(RunThroughRemainingTime)</MudListItem>
-                <MudListItem>@LocalizationService.GetString("ScavCooldown"): @FormatTimer(ScavCooldownTime)</MudListItem>
-            </MudList>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+            <dl class="timer-readouts">
+                <div class="timer-readout">
+                    <dt>@Text(isRaidActive ? "TimeInRaid" : "LastRaidDuration")</dt>
+                    <dd>
+                        @if (isRaidActive || TimersManager.HasCompletedRaid)
+                        {
+                            <span class="timer-value">@FormatTime(TimersManager.TimeInRaid)</span>
+                        }
+                        else
+                        {
+                            <span class="timer-empty">@Text("NoRaidRecorded")</span>
+                        }
+                    </dd>
+                </div>
+                <div class="timer-readout">
+                    <dt>@Text("RunthroughPeriod")</dt>
+                    <dd>
+                        @if (TimersManager.IsRunThroughApplicable)
+                        {
+                            @if (runThroughRemaining > TimeSpan.Zero)
+                            {
+                                <span class="timer-value">@FormatCountdown(runThroughRemaining)</span>
+                            }
+                            else
+                            {
+                                <span class="timer-status timer-status--live">@Text("RunThroughClear")</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="timer-empty">@Text("RunThroughPmcOnly")</span>
+                        }
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="tm-panel timer-panel" aria-labelledby="scav-timer-heading">
+            <div class="timer-panel-header">
+                <h2 id="scav-timer-heading">@Text("ScavCooldown")</h2>
+            </div>
+            <div class="scav-readout">
+                @if (scavTransiting)
+                {
+                    <strong class="scav-state timer-status--live">@Text("ScavReady")</strong>
+                    <p>@Text("ScavTransitReadyDetail")</p>
+                }
+                else if (TimersManager.IsScavRaidActive)
+                {
+                    <strong class="scav-state">@Text("InRaid")</strong>
+                    <p>@Text("CooldownAfterRaid")</p>
+                }
+                else if (scavAvailableAt is null)
+                {
+                    <strong class="scav-state">@Text("CooldownUntracked")</strong>
+                    <p>@Text("CooldownUntrackedDetail")</p>
+                }
+                else if (scavCooldownRemaining is TimeSpan remaining && remaining > TimeSpan.Zero)
+                {
+                    <strong class="timer-value scav-value">@FormatCountdown(remaining)</strong>
+                    <p><time datetime="@scavAvailableAt.Value.ToString("O")">@string.Format(Text("ScavReadyAt"), scavAvailableAt.Value.ToLocalTime().ToString("t"))</time></p>
+                }
+                else
+                {
+                    <strong class="scav-state timer-status--live">@Text("ScavReady")</strong>
+                }
+            </div>
+        </section>
+    </div>
+
+    <section class="tm-panel timer-panel floating-timer-settings" aria-labelledby="floating-timer-heading">
+        <div>
+            <h2 id="floating-timer-heading">@Text("FloatingRaidTimer")</h2>
+            <p>@FloatingPanelSummary</p>
+        </div>
+        <a class="tm-inline-link" href="settings#floating-timer-settings" aria-describedby="floating-timer-heading">
+            <MudIcon Icon="@Icons.Material.Outlined.Settings" Size="Size.Small" aria-hidden="true" />
+            @Text("Settings")
+        </a>
+    </section>
+</section>
 
 @code {
-
     [CascadingParameter(Name = "AppLayout")]
-    public AppLayout AppLayout { get; set; }
+    public AppLayout AppLayout { get; set; } = null!;
 
-    private TimeSpan RunThroughRemainingTime;
-    private TimeSpan TimeInRaidTime;
-    private TimeSpan ScavCooldownTime;
-    private string FloatingPanelTimerSummary => string.Join(", ", new[]
+    private string FloatingPanelSummary
     {
-        timersManager.FloatingPanelShowTimeInRaid ? LocalizationService.GetString("ElapsedRaidTime") : null,
-        timersManager.FloatingPanelShowRunThrough ? LocalizationService.GetString("RunthroughRemaining") : null
-    }.Where(value => value is not null));
-
-    protected override void OnInitialized()
-    {
-        base.OnInitialized();
-
-        timersManager.RaidTimerChanged += TimersManager_RaidTimerChanged;
-        timersManager.RunThroughTimerChanged += TimersManager_RunThroughTimerChanged;
-        timersManager.ScavCooldownTimerChanged += TimersManager_ScavCooldownTimerChanged;
-
-        TimeInRaidTime = timersManager.TimeInRaid;
-        ScavCooldownTime = TimeSpan.FromSeconds(TarkovDev.ScavCooldownSeconds());
-    }
-
-    private static string FormatTimer(TimeSpan value) => value.ToString(@"hh\:mm\:ss");
-
-    private async void TimersManager_RaidTimerChanged(object? sender, TimerChangedEventArgs e)
-    {
-        TimeInRaidTime = e.TimerValue;
-        await InvokeAsync(() => StateHasChanged());
-    }
-
-    private async void TimersManager_RunThroughTimerChanged(object? sender, TimerChangedEventArgs e)
-    {
-        RunThroughRemainingTime = e.TimerValue;
-        await InvokeAsync(() => StateHasChanged());
-    }
-
-    private async void TimersManager_ScavCooldownTimerChanged(object? sender, TimerChangedEventArgs e)
-    {
-        ScavCooldownTime = e.TimerValue;
-        await InvokeAsync(() => StateHasChanged());
-    }
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        base.OnAfterRender(firstRender);
-        if (firstRender)
+        get
         {
-            AppLayout.SetTitle(LocalizationService.GetString("Timers"));
+            if (!TimersManager.FloatingPanelEnabled)
+                return Text("FloatingRaidTimerOff");
+
+            var displayedTimers = string.Join(CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ", new[]
+            {
+                TimersManager.FloatingPanelShowTimeInRaid ? Text("TimeInRaid") : null,
+                TimersManager.FloatingPanelShowRunThrough ? Text("RunthroughPeriod") : null
+            }.OfType<string>());
+            return string.Format(Text("FloatingRaidTimerActive"), displayedTimers);
         }
     }
 
-     // Clean Up Events
+    protected override void OnInitialized()
+    {
+        Watcher.OverviewStatus.Changed += OnStatusChanged;
+        TimersManager.RaidTimerChanged += OnStatusChanged;
+        TimersManager.RunThroughTimerChanged += OnStatusChanged;
+        TimersManager.ScavCooldownTimerChanged += OnStatusChanged;
+        TimersManager.RaidActiveChanged += OnStatusChanged;
+        TimersManager.FloatingPanelSettingChanged += OnStatusChanged;
+        LocalizationService.LanguageChanged += OnStatusChanged;
+    }
+
+    private string Text(string key) => LocalizationService.GetString(key);
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            AppLayout.SetTitle(Text("Timers"));
+    }
+
+    private void OnStatusChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    private static string FormatTime(TimeSpan value) => $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}";
+
+    private static string FormatCountdown(TimeSpan value) =>
+        FormatTime(TimeSpan.FromSeconds(Math.Ceiling(value.TotalSeconds)));
+
     public void Dispose()
     {
-        timersManager.RaidTimerChanged -= TimersManager_RaidTimerChanged;
-        timersManager.RunThroughTimerChanged -= TimersManager_RunThroughTimerChanged;
-        timersManager.ScavCooldownTimerChanged -= TimersManager_ScavCooldownTimerChanged;
+        Watcher.OverviewStatus.Changed -= OnStatusChanged;
+        TimersManager.RaidTimerChanged -= OnStatusChanged;
+        TimersManager.RunThroughTimerChanged -= OnStatusChanged;
+        TimersManager.ScavCooldownTimerChanged -= OnStatusChanged;
+        TimersManager.RaidActiveChanged -= OnStatusChanged;
+        TimersManager.FloatingPanelSettingChanged -= OnStatusChanged;
+        LocalizationService.LanguageChanged -= OnStatusChanged;
     }
 }

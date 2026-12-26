@@ -402,4 +402,247 @@
   <data name="RetrievedDataFromTarkovTracker" xml:space="preserve">
     <value>Fortschritt von {0} Level {1} {2} aus Tarkov Tracker für {3} abgerufen</value>
   </data>
+  <data name="Overview" xml:space="preserve">
+    <value>Übersicht</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>Aktivität</value>
+  </data>
+  <data name="ExpandNavigation" xml:space="preserve">
+    <value>Navigation ausklappen</value>
+  </data>
+  <data name="CollapseNavigation" xml:space="preserve">
+    <value>Navigation einklappen</value>
+  </data>
+  <data name="WindowControls" xml:space="preserve">
+    <value>Fenstersteuerung</value>
+  </data>
+  <data name="MinimizeWindow" xml:space="preserve">
+    <value>Minimieren</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Maximieren</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>Schließen</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>Hauptnavigation</value>
+  </data>
+  <data name="RaidTimers" xml:space="preserve">
+    <value>Raid-Timer</value>
+  </data>
+  <data name="ResetTimerPosition" xml:space="preserve">
+    <value>Timerposition zurücksetzen</value>
+  </data>
+  <data name="ExpandTimers" xml:space="preserve">
+    <value>Raid-Timer ausklappen</value>
+  </data>
+  <data name="CollapseTimers" xml:space="preserve">
+    <value>Raid-Timer einklappen</value>
+  </data>
+  <data name="LogsUnavailable" xml:space="preserve">
+    <value>Logs nicht verfügbar</value>
+  </data>
+  <data name="WatchingLogs" xml:space="preserve">
+    <value>Logs werden überwacht</value>
+  </data>
+  <data name="StartingLogMonitor" xml:space="preserve">
+    <value>Logüberwachung startet</value>
+  </data>
+  <data name="CurrentSession" xml:space="preserve">
+    <value>Aktuelle Sitzung</value>
+  </data>
+  <data name="Scav" xml:space="preserve">
+    <value>Scav</value>
+  </data>
+  <data name="PMC" xml:space="preserve">
+    <value>PMC</value>
+  </data>
+  <data name="RunThroughClear" xml:space="preserve">
+    <value>Abgelaufen</value>
+  </data>
+  <data name="TimeInQueue" xml:space="preserve">
+    <value>Wartezeit</value>
+  </data>
+  <data name="OpenTimers" xml:space="preserve">
+    <value>Timer öffnen</value>
+  </data>
+  <data name="ScavReadyAt" xml:space="preserve">
+    <value>Bereit um {0}</value>
+  </data>
+  <data name="ScavReady" xml:space="preserve">
+    <value>Bereit</value>
+  </data>
+  <data name="ScavReadyDetail" xml:space="preserve">
+    <value>Dein Scav ist verfügbar.</value>
+  </data>
+  <data name="CooldownUntracked" xml:space="preserve">
+    <value>Wartet auf einen Raid</value>
+  </data>
+  <data name="CooldownAfterRaid" xml:space="preserve">
+    <value>Die Abklingzeit beginnt nach diesem Raid.</value>
+  </data>
+  <data name="CooldownUntrackedDetail" xml:space="preserve">
+    <value>Die Erfassung beginnt nach deinem nächsten Scav-Raid.</value>
+  </data>
+  <data name="Connections" xml:space="preserve">
+    <value>Verbindungen</value>
+  </data>
+  <data name="RemoteConfigured" xml:space="preserve">
+    <value>Fernsteuerung eingerichtet</value>
+  </data>
+  <data name="NotSetUp" xml:space="preserve">
+    <value>Nicht eingerichtet</value>
+  </data>
+  <data name="RecentActivity" xml:space="preserve">
+    <value>Letzte Aktivitäten</value>
+  </data>
+  <data name="ViewActivity" xml:space="preserve">
+    <value>Aktivität anzeigen</value>
+  </data>
+  <data name="WaitingForProfile" xml:space="preserve">
+    <value>Wartet auf Profil</value>
+  </data>
+  <data name="TrackerConnected" xml:space="preserve">
+    <value>Verbunden</value>
+  </data>
+  <data name="TrackerKeyRequired" xml:space="preserve">
+    <value>Schlüssel erforderlich</value>
+  </data>
+  <data name="TrackerNotConnected" xml:space="preserve">
+    <value>Nicht verbunden</value>
+  </data>
+  <data name="WaitingForTarkov" xml:space="preserve">
+    <value>Wartet auf Tarkov</value>
+  </data>
+  <data name="TarkovRunning" xml:space="preserve">
+    <value>Tarkov läuft</value>
+  </data>
+  <data name="StartingTarkov" xml:space="preserve">
+    <value>Tarkov startet</value>
+  </data>
+  <data name="InMenus" xml:space="preserve">
+    <value>Im Menü</value>
+  </data>
+  <data name="LoadingMap" xml:space="preserve">
+    <value>Karte wird geladen</value>
+  </data>
+  <data name="MatchingRaid" xml:space="preserve">
+    <value>Spielersuche</value>
+  </data>
+  <data name="JoiningRaid" xml:space="preserve">
+    <value>Raidbeitritt</value>
+  </data>
+  <data name="ReconnectingRaid" xml:space="preserve">
+    <value>Verbindung wird wiederhergestellt</value>
+  </data>
+  <data name="InRaid" xml:space="preserve">
+    <value>Im Raid</value>
+  </data>
+  <data name="LeavingRaid" xml:space="preserve">
+    <value>Raid wird verlassen</value>
+  </data>
+  <data name="RaidEnded" xml:space="preserve">
+    <value>Raid beendet</value>
+  </data>
+  <data name="ReviewLogsFolder" xml:space="preserve">
+    <value>Prüfe das Log-Verzeichnis in den Einstellungen.</value>
+  </data>
+  <data name="FindingTarkovLogs" xml:space="preserve">
+    <value>Spiellogs werden gesucht.</value>
+  </data>
+  <data name="LaunchTarkovDetail" xml:space="preserve">
+    <value>Starte das Spiel, um deine Sitzung zu verfolgen.</value>
+  </data>
+  <data name="WaitingForProfileDetail" xml:space="preserve">
+    <value>Wartet auf dein Spielprofil.</value>
+  </data>
+  <data name="WaitingForRaidDetail" xml:space="preserve">
+    <value>Der Raidstatus wird aktualisiert, sobald du die Spielersuche startest.</value>
+  </data>
+  <data name="NoActiveRaid" xml:space="preserve">
+    <value>Kein aktiver Raid</value>
+  </data>
+  <data name="LastRaidDuration" xml:space="preserve">
+    <value>Dauer des letzten Raids</value>
+  </data>
+  <data name="NoRaidRecorded" xml:space="preserve">
+    <value>Noch kein Raid erfasst</value>
+  </data>
+  <data name="RunThroughPmcOnly" xml:space="preserve">
+    <value>Nur für PMC-Raids</value>
+  </data>
+  <data name="FloatingRaidTimer" xml:space="preserve">
+    <value>Schwebender Raid-Timer</value>
+  </data>
+  <data name="FloatingRaidTimerOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="FloatingRaidTimerActive" xml:space="preserve">
+    <value>Im Raid sichtbar · {0}</value>
+  </data>
+  <data name="Transiting" xml:space="preserve">
+    <value>Im Transit</value>
+  </data>
+  <data name="ScavTransitReadyDetail" xml:space="preserve">
+    <value>Wenn der Transit fehlschlägt, kannst du mit diesem Scav erneut suchen.</value>
+  </data>
+  <data name="RaidRoute" xml:space="preserve">
+    <value>Raid-Route</value>
+  </data>
+  <data name="RaidRouteInProgress" xml:space="preserve">
+    <value>Läuft</value>
+  </data>
+  <data name="RaidRouteLast" xml:space="preserve">
+    <value>Letzter Raid</value>
+  </data>
+  <data name="RaidRouteTotal" xml:space="preserve">
+    <value>Gesamtzeit auf den Karten</value>
+  </data>
+  <data name="RaidRouteLoading" xml:space="preserve">
+    <value>Zielkarte wird geladen</value>
+  </data>
+  <data name="RaidRouteMapUnknown" xml:space="preserve">
+    <value>Unbekannte Karte</value>
+  </data>
+  <data name="RaidRouteLegTime" xml:space="preserve">
+    <value>Zeit auf der Karte</value>
+  </data>
+  <data name="RaidClockTimeLeft" xml:space="preserve">
+    <value>Verbleibende Raidzeit</value>
+  </data>
+  <data name="RaidClockEnteredWith" xml:space="preserve">
+    <value>Restzeit beim Einstieg: {0}</value>
+  </data>
+  <data name="PreparingRaid" xml:space="preserve">
+    <value>Raid wird vorbereitet</value>
+  </data>
+  <data name="TrackerMap" xml:space="preserve">
+    <value>Karte</value>
+  </data>
+  <data name="OpenTrackerMap" xml:space="preserve">
+    <value>Karte öffnen</value>
+  </data>
+  <data name="TrackerTeamOpen" xml:space="preserve">
+    <value>Team öffnen</value>
+  </data>
+  <data name="TrackerTasksOpen" xml:space="preserve">
+    <value>Aufgaben öffnen</value>
+  </data>
+  <data name="TrackerSquad" xml:space="preserve">
+    <value>Truppplanung</value>
+  </data>
+  <data name="TrackerBrowserTasks" xml:space="preserve">
+    <value>Aufgaben</value>
+  </data>
+  <data name="TrackerBrowserTeam" xml:space="preserve">
+    <value>Team</value>
+  </data>
+  <data name="TrackerBrowserUnavailable" xml:space="preserve">
+    <value>Der Standardbrowser konnte nicht geöffnet werden.</value>
+  </data>
 </root>

@@ -1,31 +1,110 @@
-html,
-body,
-#app {
+﻿:root {
+    color-scheme: dark;
+    --tm-bg: #0c0d0e;
+    --tm-chrome: #101113;
+    --tm-surface: #131517;
+    --tm-raised: #1a1d1f;
+    --tm-border: #282a2d;
+    --tm-text: #f1f0ed;
+    --tm-muted: #a5a8aa;
+    --tm-accent: #e1bc7f;
+    --tm-ready: #a3d8b0;
+    --tm-danger: #ef9e98;
+    --tm-radius: 9px;
+}
+
+html, body, #app {
     width: 100%;
     height: 100%;
     margin: 0;
     overflow: hidden;
+    background: var(--tm-bg);
+    color: var(--tm-text);
+    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
 }
 
-body {
-    background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkAgMAAAANjH3HAAAADFBMVEUtLS8uLjAvLzEsKy2xgXVgAAAASElEQVR4Ae3QoQ3AAAwDQa9Qmu1DX5kk6lAdoEbBJk8tn4qHdtHyMi7qpspFM+y6iKJxEcvgctm5/IlBDGIQgxjEIAYxiME/H1nLq0bNJikRAAAAAElFTkSuQmCC)
+body :focus-visible {
+    outline: 2px solid var(--tm-accent);
+    outline-offset: 3px;
 }
 
-.mud-main-content.app-main-content {
-    padding-top: 8px !important;
-    padding-bottom: 8px !important;
+.tm-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 90rem;
+    margin-inline: auto;
+    padding: clamp(1.05rem, 3vw, 2.5rem) clamp(0.9rem, 3.2vw, 2.6rem) 2rem;
 }
 
+.tm-page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin-bottom: 1.4rem;
+}
+
+.tm-page-header h1 {
+    color: var(--tm-text);
+    font-size: clamp(1.65rem, 3vw, 2.16rem);
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    margin: 0;
+}
+
+.tm-page-header h1:focus { outline: none; }
+.tm-page-header p { margin: 0.35rem 0 0; color: var(--tm-muted); font-size: 0.9rem; }
+
+.tm-panel,
 .mud-paper.app-surface {
-    border: 1px solid rgba(143, 130, 95, 0.42);
-    border-radius: 8px;
-    background-color: rgba(25, 25, 24, 0.96);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+    min-width: 0;
+    border: 1px solid var(--tm-border);
+    border-radius: var(--tm-radius);
+    background: var(--tm-surface);
+    box-shadow: none;
 }
 
-.app-surface .tm-card-heading-text {
-    color: #c2b27e;
+.tm-panel h2 { font-size: 1rem; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+
+.tm-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
+
+.tm-inline-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2rem;
+    color: var(--tm-muted);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.tm-inline-link:hover { color: var(--tm-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2100;
+    padding: 0.75rem 3rem 0.75rem 1rem;
+    border-top: 1px solid var(--tm-danger);
+    background: var(--tm-raised);
+}
+
+#blazor-error-ui .reload { color: var(--tm-accent); text-decoration: underline; }
+#blazor-error-ui .dismiss { position: absolute; inset: 0.75rem 1rem auto auto; cursor: pointer; }
 
 /* Consistent dropdown surfaces and option states across settings, dialogs, and messages. */
 .tm-select {
@@ -71,7 +150,7 @@ body {
 .tm-input:focus-within .mud-input-label,
 .tm-input:focus-within .mud-input-label-inputcontrol,
 .tm-input:focus-within .mud-input-label-outlined {
-    color: #d7c996 !important;
+    color: var(--tm-accent) !important;
 }
 
 /* MudTextField renders its label as a sibling of the input surface. Keep the
@@ -79,7 +158,7 @@ body {
 .tm-input .mud-input:focus-within ~ .mud-input-label,
 .tm-input .mud-input:focus-within ~ .mud-input-label-inputcontrol,
 .tm-input .mud-input:focus-within ~ .mud-input-label-outlined {
-    color: #d7c996 !important;
+    color: var(--tm-accent) !important;
 }
 
 .tm-input .mud-input-outlined-border {
@@ -93,11 +172,11 @@ body {
 }
 
 .tm-input:focus-within .mud-input-outlined-border {
-    border-color: #988a66 !important;
+    border-color: var(--tm-muted) !important;
 }
 
 .tm-input .mud-input-adornment {
-    color: #988a66;
+    color: var(--tm-muted);
 }
 
 .tm-input .mud-input.mud-input-underline:before {
@@ -112,17 +191,17 @@ body {
 
 .tm-input .mud-input.mud-input-underline:after {
     background-color: transparent;
-    border-bottom-color: #988a66;
+    border-bottom-color: var(--tm-muted);
 }
 
 .tm-input:focus-within .mud-input.mud-input-underline:after {
     background-color: transparent;
-    border-bottom-color: #c2b27e !important;
+    border-bottom-color: var(--tm-accent) !important;
 }
 
 .tm-input .mud-input.mud-input-underline:focus-within:after {
     background-color: transparent !important;
-    border-bottom-color: #c2b27e !important;
+    border-bottom-color: var(--tm-accent) !important;
 }
 
 .tm-action-link {
@@ -137,7 +216,7 @@ body {
 }
 
 .mud-link.tm-profile-link {
-    color: #d7c996 !important;
+    color: var(--tm-accent) !important;
 }
 
 .tm-action-link:hover,
@@ -173,7 +252,7 @@ body {
 
 .tm-select .mud-select-input-icon,
 .tm-select .mud-select-icon {
-    color: #988a66 !important;
+    color: var(--tm-muted) !important;
 }
 
 /* Keep underline-variant selects in the same warm Tarkov palette as outlined selects. */
@@ -189,17 +268,17 @@ body {
 
 .tm-select .mud-input.mud-input-underline:after {
     background-color: transparent;
-    border-bottom-color: #988a66;
+    border-bottom-color: var(--tm-muted);
 }
 
 .tm-select:focus-within .mud-input.mud-input-underline:after {
     background-color: transparent;
-    border-bottom-color: #c2b27e;
+    border-bottom-color: var(--tm-accent);
 }
 
 .tm-select .mud-input.mud-input-underline:focus-within:after {
     background-color: transparent !important;
-    border-bottom-color: #c2b27e !important;
+    border-bottom-color: var(--tm-accent) !important;
 }
 
 .tm-select .mud-input-label,
@@ -211,17 +290,17 @@ body {
 .tm-select:focus-within .mud-input-label,
 .tm-select:focus-within .mud-input-label-inputcontrol,
 .tm-select:focus-within .mud-input-label-outlined {
-    color: #d7c996 !important;
+    color: var(--tm-accent) !important;
 }
 
 .tm-select .mud-input:focus-within ~ .mud-input-label,
 .tm-select .mud-input:focus-within ~ .mud-input-label-inputcontrol,
 .tm-select .mud-input:focus-within ~ .mud-input-label-outlined {
-    color: #d7c996 !important;
+    color: var(--tm-accent) !important;
 }
 
 .tm-select .mud-input-adornment {
-    color: #988a66;
+    color: var(--tm-muted);
 }
 
 .tm-select:hover .mud-input-outlined-border {
@@ -229,7 +308,7 @@ body {
 }
 
 .tm-select:focus-within .mud-input-outlined-border {
-    border-color: #988a66;
+    border-color: var(--tm-muted);
     box-shadow: 0 0 0 2px rgba(194, 178, 126, 0.2);
 }
 
@@ -247,9 +326,9 @@ body {
 .tm-menu-popover {
     z-index: 1400;
     max-width: min(34rem, calc(100vw - 1.5rem)) !important;
-    border: 1px solid rgba(132, 122, 94, 0.52);
+    border: 1px solid var(--tm-border);
     border-radius: 10px;
-    background: linear-gradient(145deg, #232428, #16171a);
+    background: var(--tm-surface);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38), 0 3px 10px rgba(0, 0, 0, 0.24);
     /* MudBlazor's list owns dropdown scrolling. The popover only clips its
        rounded surface so it cannot create a second scrollbar. */
@@ -311,7 +390,7 @@ body {
 .tm-menu-activator:focus-visible {
     border-color: rgba(152, 138, 102, 0.82);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), 0 0 0 2px rgba(194, 178, 126, 0.16);
-    transform: translateY(-1px);
+
 }
 
 .tm-select-list .mud-list-item.mud-list-item-selected,
@@ -319,8 +398,8 @@ body {
 .tm-select-list .mud-list-item[aria-selected="true"],
 .tm-select-list .mud-list-item[data-selected="true"] {
     color: rgba(255, 255, 255, 0.88) !important;
-    background: linear-gradient(90deg, rgba(74, 67, 48, 0.72), rgba(52, 48, 38, 0.56));
-    box-shadow: inset 3px 0 0 #c2b27e;
+    background: color-mix(in srgb, var(--tm-accent) 15%, var(--tm-surface));
+    box-shadow: inset 3px 0 0 var(--tm-accent);
     font-weight: 600;
 }
 
@@ -337,7 +416,7 @@ body {
 .tm-select-list .mud-list-item.mud-selected:hover,
 .tm-select-list .mud-list-item[aria-selected="true"]:hover,
 .tm-select-list .mud-list-item[data-selected="true"]:hover {
-    background: linear-gradient(90deg, rgba(80, 72, 51, 0.74), rgba(57, 52, 40, 0.59));
+    background: color-mix(in srgb, var(--tm-accent) 21%, var(--tm-surface));
 }
 
 html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex="0"][aria-selected="false"] {
@@ -399,27 +478,19 @@ html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex
     }
 }
 
-.settings-grid {
-    display: block !important;
-    column-count: 1;
-    column-gap: 0.5rem;
-    column-fill: balance;
-    align-content: flex-start;
-}
-
 /* Dialogs opt in surface-by-surface so each can be reviewed without changing
    unrelated MudBlazor dialogs. */
 .mud-dialog.tm-dialog-shell--read-past {
-    border: 1px solid rgba(132, 122, 94, 0.52);
+    border: 1px solid var(--tm-border);
     border-radius: 12px;
-    background: linear-gradient(145deg, #232428, #16171a);
+    background: var(--tm-surface);
     box-shadow: 0 14px 30px rgba(0, 0, 0, 0.48), 0 3px 10px rgba(0, 0, 0, 0.28);
 }
 
 .tm-dialog-shell--read-past .tm-dialog-title {
     padding: 0.75rem 1.125rem 0.6rem;
     border-bottom: 1px solid rgba(143, 130, 95, 0.22);
-    color: #c2b27e;
+    color: var(--tm-accent);
     font-weight: 600;
 }
 
@@ -435,112 +506,6 @@ html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex
     padding: 0.5rem 0.75rem 0.625rem;
     border-top: 1px solid rgba(143, 130, 95, 0.22);
     background: rgba(0, 0, 0, 0.1);
-}
-
-/* Keep cards in a masonry-like flow on wider Settings windows. The regular
-   MudGrid flex rows reserve the height of the tallest card, which leaves large
-   blank shelves beside short cards such as Language and Initial setup. */
-.settings-grid > .mud-grid-item {
-    display: inline-block !important;
-    width: 100% !important;
-    max-width: none !important;
-    vertical-align: top;
-    break-inside: avoid;
-    page-break-inside: avoid;
-}
-
-@media (min-width: 60rem) {
-    .settings-grid {
-        column-count: 2;
-    }
-}
-
-@media (min-width: 100rem) {
-    .settings-grid {
-        column-count: 3;
-    }
-}
-
-.dashboard-notification-surface {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100% - 8px);
-    margin: 0 0 8px 16px;
-}
-
-.dashboard-message-stack {
-    flex: 1 1 auto;
-    min-height: 0;
-    min-width: 0;
-    padding-right: 0.75rem !important;
-    justify-content: flex-end !important;
-}
-
-.dashboard-message__paper--text-only {
-    padding-bottom: 0 !important;
-}
-
-.dashboard-page-grid,
-.dashboard-page-item {
-    height: 100%;
-}
-
-.floating-timer-panel {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    width: 190px;
-    z-index: 1300;
-    overflow: hidden;
-    user-select: none;
-}
-
-.floating-timer-panel--collapsed {
-    width: auto;
-    min-width: 150px;
-}
-
-.floating-timer-panel__handle {
-    align-items: center;
-    cursor: move;
-    display: flex;
-    gap: 4px;
-    padding: 2px 2px 2px 8px;
-    touch-action: none;
-}
-
-.floating-timer-panel__handle .mud-typography {
-    flex: 1;
-}
-
-.floating-timer-panel__compact-value {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.floating-timer-panel .mud-icon-button {
-    padding: 4px;
-}
-
-.floating-timer-panel__value {
-    font-variant-numeric: tabular-nums;
-}
-
-.floating-timer-panel__timers {
-    display: grid;
-    gap: 6px;
-    padding: 4px 10px 10px;
-}
-
-.floating-timer-panel__timer {
-    align-items: center;
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.floating-timer-panel__timer .mud-typography-h5 {
-    font-size: 1.1rem;
 }
 
 /* TarkovTracker.org key-management dialogs */
@@ -566,7 +531,7 @@ html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex
     right: 0;
     left: 0;
     height: 2px;
-    background: linear-gradient(90deg, #68a4ff, #7ed7ad 58%, #c2b27e);
+    background: linear-gradient(90deg, #68a4ff, #7ed7ad 58%, var(--tm-accent));
     content: "";
     pointer-events: none;
 }
@@ -576,7 +541,7 @@ html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex
     padding: 13px 18px 11px;
     border-bottom: 1px solid rgba(194, 178, 126, 0.28);
     background: linear-gradient(180deg, rgba(194, 178, 126, 0.09), rgba(255, 255, 255, 0.015));
-    color: #c2b27e;
+    color: var(--tm-accent);
 }
 
 .mud-dialog.tracker-assignment-dialog .mud-dialog-content {
@@ -757,61 +722,3 @@ html.tm-keyboard-input .tm-select-list .mud-list-item.mud-selected-item[tabindex
 .tracker-key-action__title { font-size: 0.76rem; font-weight: 750; }
 .tracker-key-action__description { color: rgba(255, 255, 255, 0.56); font-size: 0.67rem; line-height: 1.28; }
 .mud-dialog .tracker-dialog-footer-button { min-width: 5.6rem; border-radius: 8px; }
-
-/* Message IDs stay masked unless the user deliberately hovers or focuses them. */
-.dashboard-message__protected-values {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.55rem;
-    margin-top: 0.4rem;
-}
-
-.dashboard-message__protected-detail {
-    display: inline-flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 0.35rem;
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 0.72rem;
-}
-
-.dashboard-message__protected-label { font-weight: 650; }
-
-.dashboard-message__protected-value {
-    display: inline-grid;
-    max-width: 100%;
-    min-height: 1.45rem;
-    align-items: center;
-    padding: 0.08rem 0.42rem;
-    overflow: hidden;
-    border: 1px solid rgba(194, 178, 126, 0.38);
-    border-radius: 999px;
-    color: #d7c996;
-    background: rgba(0, 0, 0, 0.2);
-    cursor: help;
-    outline: none;
-}
-
-.dashboard-message__protected-mask,
-.dashboard-message__protected-reveal { grid-area: 1 / 1; }
-
-.dashboard-message__protected-reveal {
-    visibility: hidden;
-    overflow-wrap: anywhere;
-    color: rgba(255, 255, 255, 0.9);
-    font-family: Consolas, monospace;
-    font-size: 0.7rem;
-    user-select: text;
-}
-
-.dashboard-message__protected-value:hover .dashboard-message__protected-mask,
-.dashboard-message__protected-value:focus .dashboard-message__protected-mask { visibility: hidden; }
-
-.dashboard-message__protected-value:hover .dashboard-message__protected-reveal,
-.dashboard-message__protected-value:focus .dashboard-message__protected-reveal { visibility: visible; }
-
-@media (max-width: 520px) {
-    .tracker-dialog-detail-row { grid-template-columns: 1fr; gap: 0.08rem; align-items: flex-start; }
-    .tracker-key-action-grid { grid-template-columns: 1fr; }
-    .tracker-key-action { min-height: auto; }
-}

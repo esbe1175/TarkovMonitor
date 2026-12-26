@@ -1,44 +1,106 @@
-﻿@implements IDisposable
-@inject LogRepository logRepository
-@inject LocalizationService LocalizationService
-<MudStack Justify="Justify.FlexStart" AlignItems="AlignItems.Stretch" Class="ma-2" Style="min-width: 0;">
-    @if (logRepository.Logs.Count == 0)
-    {
-        <MudAlert Severity="Severity.Info">@LocalizationService.GetString("NoNewLogEntries")</MudAlert>
-    }else{
-        @foreach (LogLine line in logRepository.Logs)
+@implements IDisposable
+@inject LogRepository LogRepository
+
+<section class="tm-panel trace-panel" aria-label="Game log entries">
+    <div class="trace-toolbar">
+        <label class="trace-filter">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" Size="Size.Small" aria-hidden="true" />
+            <input type="search" aria-label="Search logs" placeholder="Search logs" @bind="searchText" @bind:event="oninput" @bind:after="OnSearchChanged" />
+        </label>
+        @if (pageIndex > 0 || HasOlderEntries)
         {
-            <div style="width: 100%; min-width: 0;">
-                <div class="d-block" style="min-width: 0;">
-                    <MudPaper Class="d-flex align-center py-1 px-3" Style="width: 100%; min-width: 0; background: transparent;" Elevation="0" Square>
-                        <span class="my-auto" style="min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;">
-                            @line.Message
-                        </span>
-                    </MudPaper>
-                </div>
-                <div class="d-flex justify-end mt-1">
-                    <MudText Style="font-size: .8em">@LocalizationService.FormatRelativeTime(line.Time.ToUniversalTime())</MudText>
-                </div>
+            <div class="trace-pagination" role="group" aria-label="Log pages">
+                <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.ChevronLeft" Disabled="@(pageIndex == 0)" OnClick="ShowNewer">Newer</MudButton>
+                <MudButton Variant="Variant.Text" EndIcon="@Icons.Material.Outlined.ChevronRight" Disabled="@(!HasOlderEntries)" OnClick="ShowOlder">Older</MudButton>
             </div>
         }
+    </div>
+    @if (visibleEntries.Length == 0)
+    {
+        <p class="trace-empty">@(searchText.Trim().Length == 0 ? "No log entries yet." : "No logs match your search.")</p>
     }
-</MudStack>
+    else
+    {
+        <ol class="trace-entries">
+            @foreach (var entry in visibleEntries.Take(PageSize))
+            {
+                <li @key="entry">
+                    <details class="trace-entry">
+                        <summary>
+                            <span class="trace-entry-source">@(string.IsNullOrEmpty(entry.Type) ? "Log" : entry.Type)</span>
+                            <span class="trace-entry-preview">@GetPreview(entry.Message)</span>
+                            <time datetime="@entry.Time.ToString("O")" title="@entry.Time.ToString("G")">@entry.Time.ToString("HH:mm:ss")</time>
+                        </summary>
+                        <pre tabindex="0">@entry.Message</pre>
+                    </details>
+                </li>
+            }
+        </ol>
+    }
+</section>
 
 @code {
+    private const int PageSize = 30;
+    private string searchText = "";
+    private int pageIndex;
+    private int newestEntryIndex;
+    private LogLine[] visibleEntries = [];
+    private bool HasOlderEntries => visibleEntries.Length > PageSize;
+
     protected override void OnInitialized()
     {
-        base.OnInitialized();
-
-        logRepository.newLog += LogAdded;
+        LogRepository.newLog += OnLogAdded;
+        UpdateEntries();
     }
 
-    private void LogAdded(object? sender, NewLogLineArgs e)
+    private void OnLogAdded(object? sender, NewLogLineArgs e)
     {
-        InvokeAsync(() => StateHasChanged());
+        _ = InvokeAsync(() =>
+        {
+            if (pageIndex == 0)
+            {
+                UpdateEntries();
+                StateHasChanged();
+            }
+        });
     }
 
-    public void Dispose()
+    private void OnSearchChanged()
     {
-        logRepository.newLog -= LogAdded;
+        pageIndex = 0;
+        UpdateEntries();
     }
+
+    private void ShowNewer()
+    {
+        pageIndex--;
+        UpdateEntries();
+    }
+
+    private void ShowOlder()
+    {
+        pageIndex++;
+        UpdateEntries();
+    }
+
+    private void UpdateEntries()
+    {
+        var anchorIndex = pageIndex == 0 ? (int?)null : newestEntryIndex;
+        (visibleEntries, newestEntryIndex) = LogRepository.GetLogPage(
+            searchText.Trim(), pageIndex * PageSize, PageSize + 1, anchorIndex);
+    }
+
+    private static string GetPreview(string message)
+    {
+        var text = message.AsSpan().TrimStart();
+        var endOfLine = text.IndexOfAny('\r', '\n');
+        if (endOfLine >= 0)
+        {
+            text = text[..endOfLine];
+        }
+
+        return text.Length <= 150 ? text.ToString() : $"{text[..150]}…";
+    }
+
+    public void Dispose() => LogRepository.newLog -= OnLogAdded;
 }

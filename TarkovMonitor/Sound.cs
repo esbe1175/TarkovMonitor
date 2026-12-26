@@ -1,76 +1,222 @@
-﻿using NAudio.Wave;
+using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace TarkovMonitor
 {
-    /// <summary>
-    /// To add new text to speech voices, leverage the site "https://ttsmp3.com/" and use "British English / Brian" for results that match existing voices.
-    /// </summary>
-    internal class Sound
+    internal static class Sound
     {
-        public static string AppDataFolder => Application.UserAppDataPath;
+        private static Properties.Settings Settings => Properties.Settings.Default;
+        private static string CustomSoundsPath => Path.GetFullPath(Path.Join(Application.UserAppDataPath, "..", "sounds"));
+        public static string RadioSoundsPath => Path.Join(CustomSoundsPath, "radio");
+        private static string CustomSoundPath(SoundType type) => Path.Join(CustomSoundsPath, $"{type}.mp3");
+        private static readonly object ModeLock = new();
 
-		public static string CustomSoundsPath => Path.Join(AppDataFolder, "..", "sounds");
-		private static Dictionary<string, bool> customSounds = new();
-        public static string SoundPath(string key)
+        public static bool HasCustomSound(SoundType type) => File.Exists(CustomSoundPath(type));
+
+        public static void ImportCustomSound(SoundType type, string path)
         {
-            return Path.Join(CustomSoundsPath, $"{key}.mp3");
-        }
-        public static void SetCustomSound(string key, string path)
-        {
-            if (!Directory.Exists(CustomSoundsPath))
+            using (var stream = File.OpenRead(path))
+            using (var source = new Mp3FileReader(stream))
             {
-                Directory.CreateDirectory(CustomSoundsPath);
+                if (source.Length == 0)
+                    throw new InvalidDataException("The selected MP3 contains no audio.");
             }
-            string customPath = SoundPath(key);
-            File.Copy(path, customPath);
-            customSounds[key] = true;
-        }
-        public static void RemoveCustomSound(string key)
-        {
-            if (!customSounds.ContainsKey(key))
-            {
+
+            var destination = CustomSoundPath(type);
+            if (string.Equals(Path.GetFullPath(path), destination, StringComparison.OrdinalIgnoreCase))
                 return;
-            }
-            if (!customSounds[key])
+
+            Directory.CreateDirectory(CustomSoundsPath);
+            var temporaryPath = destination + $".{Guid.NewGuid():N}.tmp";
+            try
             {
-                return;
+                File.Copy(path, temporaryPath);
+                File.Move(temporaryPath, destination, overwrite: true);
             }
-            File.Delete(SoundPath(key));
-            customSounds[key] = false;
-        }
-        public static bool IsCustom(string key)
-        {
-            if (!customSounds.ContainsKey(key))
+            finally
             {
-                customSounds[key] = File.Exists(SoundPath(key));
+                File.Delete(temporaryPath);
             }
-            return customSounds[key];
         }
-        public static async Task Play(string key)
+
+        public static void RemoveCustomSound(SoundType type)
         {
-            await Task.Run(() => {
-                byte[]? resource = null;
-                if (IsCustom(key))
+            File.Delete(CustomSoundPath(type));
+            if (GetMode(type) == SoundMode.Custom)
+                SetMode(type, SoundMode.Tone);
+        }
+
+        public static SoundMode GetMode(SoundType type) => ResolveMode(type, ReadModes());
+
+        public static void SetMode(SoundType type, SoundMode mode)
+        {
+            lock (ModeLock)
+            {
+                var modes = ReadModes();
+                if (type is SoundType.air_filter_on or SoundType.air_filter_off)
                 {
-                    resource = File.ReadAllBytes(SoundPath(key));
+                    // Legacy profiles have one alert switch for both filter sounds.
+                    modes[SoundType.air_filter_on] = ResolveMode(SoundType.air_filter_on, modes);
+                    modes[SoundType.air_filter_off] = ResolveMode(SoundType.air_filter_off, modes);
                 }
-                resource ??= Properties.Resources.ResourceManager.GetObject(key) as byte[];
-                if (resource == null)
+
+                modes[type] = mode;
+                Settings.notificationSoundModes = JsonSerializer.Serialize(modes);
+
+                // Keep the existing watcher gates in sync with the per-event controls.
+                var enabled = mode != SoundMode.Off;
+                switch (type)
                 {
-                    throw new Exception($"Could not load resource for {key}");
+                    case SoundType.raid_starting: Settings.raidStartAlert = enabled; break;
+                    case SoundType.match_found: Settings.matchFoundAlert = enabled; break;
+                    case SoundType.restart_failed_tasks: Settings.restartTaskAlert = enabled; break;
+                    case SoundType.runthrough_over: Settings.runthroughAlert = enabled; break;
+                    case SoundType.scav_available: Settings.scavCooldownAlert = enabled; break;
+                    case SoundType.quest_items: Settings.questItemsAlert = enabled; break;
+                    case SoundType.air_filter_on:
+                    case SoundType.air_filter_off:
+                        Settings.airFilterAlert = modes[SoundType.air_filter_on] != SoundMode.Off
+                            || modes[SoundType.air_filter_off] != SoundMode.Off;
+                        break;
                 }
-                using Stream stream = new MemoryStream(resource);
-                using var reader = new Mp3FileReader(stream);
-                using var waveOut = new WaveOut();
-                waveOut.DeviceNumber = Properties.Settings.Default.notificationsDevice;
-                waveOut.Init(reader);
-                waveOut.Play();
-                while (waveOut.PlaybackState == PlaybackState.Playing)
+
+                Settings.Save();
+            }
+        }
+
+        private static Dictionary<SoundType, SoundMode> ReadModes()
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<Dictionary<SoundType, SoundMode>>(Settings.notificationSoundModes) ?? new();
+            }
+            catch (JsonException)
+            {
+                return new();
+            }
+        }
+
+        private static SoundMode ResolveMode(SoundType type, Dictionary<SoundType, SoundMode> modes)
+        {
+            if (modes.TryGetValue(type, out var mode) && Enum.IsDefined(mode))
+                return mode;
+
+            var enabled = type switch
+            {
+                SoundType.raid_starting => Settings.raidStartAlert,
+                SoundType.match_found => Settings.matchFoundAlert,
+                SoundType.restart_failed_tasks => Settings.restartTaskAlert,
+                SoundType.runthrough_over => Settings.runthroughAlert,
+                SoundType.scav_available => Settings.scavCooldownAlert,
+                SoundType.quest_items => Settings.questItemsAlert,
+                SoundType.air_filter_on or SoundType.air_filter_off => Settings.airFilterAlert,
+                _ => false
+            };
+            if (!enabled)
+                return SoundMode.Off;
+            return HasCustomSound(type) ? SoundMode.Custom : SoundMode.Tone;
+        }
+
+        public static Task Play(string key)
+        {
+            if (!Enum.TryParse<SoundType>(key, out var type) || !Enum.IsDefined(type))
+                return Task.FromException(new ArgumentException("Unknown sound cue.", nameof(key)));
+            return Play(type, GetMode(type));
+        }
+
+        public static Task Preview(SoundType type)
+        {
+            var mode = GetMode(type);
+            return Play(type, mode == SoundMode.Off ? SoundMode.Tone : mode);
+        }
+
+        private static Task Play(SoundType type, SoundMode mode)
+        {
+            var volume = Math.Clamp(Settings.notificationVolume, 0, 100);
+            if (mode == SoundMode.Off || volume == 0)
+                return Task.CompletedTask;
+
+            var device = Settings.notificationsDevice;
+            var varyRadio = Settings.varyRadioCues;
+            return Task.Run(async () =>
+            {
+                using var reader = OpenCue(type, mode, varyRadio);
+                var samples = new SampleChannel(reader) { Volume = volume / 100f };
+                using var output = new WaveOutEvent
                 {
-                    Thread.Sleep(100);
-                }
+                    DeviceNumber = device >= 0 && device < WaveOut.DeviceCount ? device : -1
+                };
+                var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                output.PlaybackStopped += (_, e) =>
+                {
+                    if (e.Exception is { } exception)
+                        stopped.TrySetException(exception);
+                    else
+                        stopped.TrySetResult();
+                };
+                output.Init(new SampleToWaveProvider16(samples));
+                output.Play();
+                await stopped.Task;
             });
         }
+
+        private static WaveStream OpenCue(SoundType type, SoundMode mode, bool varyRadio)
+        {
+            if (mode == SoundMode.Custom && TryOpenMp3(CustomSoundPath(type)) is { } custom)
+                return custom;
+
+            if (mode is SoundMode.RadioEnglish or SoundMode.RadioRussian)
+            {
+                var language = mode == SoundMode.RadioEnglish ? "en" : "ru";
+                var folder = Path.Join(RadioSoundsPath, language);
+                var primary = Path.Join(folder, $"{type}.mp3");
+                string[] clips = [primary];
+                if (varyRadio)
+                {
+                    try
+                    {
+                        clips = Directory.GetFiles(folder, $"{type}-*.mp3").Append(primary).ToArray();
+                        Random.Shared.Shuffle(clips.AsSpan());
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        // The default clip can still be tried when alternates are inaccessible.
+                    }
+                }
+                foreach (var path in clips)
+                {
+                    if (TryOpenMp3(path) is { } voice)
+                        return voice;
+                }
+
+                // The built-in radio cues are placeholders for the eventual voice pack.
+                return SoundCueWave.Create(type, mode, varyRadio ? Random.Shared.Next(3) : 0);
+            }
+
+            return SoundCueWave.Create(type, SoundMode.Tone, variation: 0);
+        }
+
+        private static Mp3FileReader? TryOpenMp3(string path)
+        {
+            if (!File.Exists(path))
+                return null;
+
+            try
+            {
+                var reader = new Mp3FileReader(new MemoryStream(File.ReadAllBytes(path), writable: false));
+                if (reader.Length > 0)
+                    return reader;
+                reader.Dispose();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or FormatException or ArgumentException or InvalidOperationException)
+            {
+                // A missing or unreadable override falls back to the built-in cue.
+            }
+            return null;
+        }
+
         public static Dictionary<int, string> GetPlaybackDevices()
         {
             Dictionary<int, string> devices = new()
@@ -146,6 +292,16 @@ namespace TarkovMonitor
             runthrough_over,
             scav_available,
             quest_items,
+        }
+
+        [JsonConverter(typeof(JsonStringEnumConverter<SoundMode>))]
+        internal enum SoundMode
+        {
+            Off,
+            Tone,
+            RadioEnglish,
+            RadioRussian,
+            Custom
         }
     }
 }

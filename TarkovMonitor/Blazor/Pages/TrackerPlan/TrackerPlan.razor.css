@@ -1,0 +1,373 @@
+.squad-plan {
+    max-width: 77rem;
+}
+
+.plan-notice,
+.plan-controls,
+.plan-task,
+.plan-completions {
+    padding: 1rem 1.15rem;
+}
+
+.plan-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    margin-bottom: 0.8rem;
+    font-size: 0.86rem;
+    color: var(--tm-muted);
+}
+
+.plan-controls-heading,
+.plan-task-header,
+.plan-completions li {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.55rem 1rem;
+}
+
+.plan-controls-heading {
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 0.55rem;
+}
+
+.squad-plan h2 {
+    margin: 0;
+}
+
+.plan-controls-actions,
+.plan-task-links,
+.plan-reorder {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.45rem;
+}
+
+.plan-task-links {
+    margin-top: 0.27rem;
+}
+
+.plan-mark-complete {
+    margin-top: 0.28rem;
+    color: var(--tm-accent);
+}
+
+.plan-reorder {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 0.12rem;
+}
+
+.plan-text-button,
+.plan-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.28rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.54rem;
+    border: 1px solid transparent;
+    border-radius: 0.35rem;
+    color: var(--tm-muted);
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: start;
+}
+
+.plan-icon-button {
+    width: 2rem;
+    padding: 0;
+}
+
+.plan-text-button:not(:disabled):hover,
+.plan-icon-button:not(:disabled):hover {
+    border-color: var(--tm-border);
+    color: var(--tm-accent);
+    background: var(--tm-chrome);
+}
+
+.plan-text-button:disabled,
+.plan-icon-button:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+.plan-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.45rem;
+    padding: 0.46rem 0.67rem;
+    border: 1px solid var(--tm-border);
+    border-radius: 0.4rem;
+    color: var(--tm-text);
+    background: var(--tm-chrome);
+    font: inherit;
+}
+
+.plan-input::placeholder {
+    color: var(--tm-muted);
+}
+
+.plan-input:disabled {
+    opacity: 0.6;
+}
+
+.plan-input:focus-visible,
+.plan-text-button:focus-visible,
+.plan-icon-button:focus-visible,
+.plan-search-result:focus-visible,
+.plan-objectives summary:focus-visible {
+    outline: 2px solid var(--tm-accent);
+    outline-offset: 2px;
+}
+
+.plan-import {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 0.44rem;
+    margin-top: 0.64rem;
+}
+
+.plan-import label {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    color: var(--tm-muted);
+}
+
+.plan-import button {
+    border-color: var(--tm-border);
+}
+
+.plan-muted,
+.plan-error,
+.plan-empty,
+.plan-search-feedback {
+    margin: 0.54rem 0 0;
+    font-size: 0.84rem;
+    color: var(--tm-muted);
+}
+
+.plan-empty {
+    padding: 0.65rem 0.08rem;
+}
+
+.plan-error {
+    color: var(--tm-danger);
+}
+
+.plan-search-feedback {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+}
+
+.plan-search-results,
+.plan-tasks,
+.plan-members,
+.plan-objectives ul,
+.plan-completions ol {
+    padding: 0;
+    list-style: none;
+}
+
+.plan-search-results {
+    margin: 0.35rem 0 0;
+}
+
+.plan-search-result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.43rem 0.64rem;
+    border: 0;
+    border-bottom: 1px solid var(--tm-border);
+    color: var(--tm-text);
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.86rem;
+    text-align: start;
+}
+
+.plan-search-result:hover {
+    color: var(--tm-accent);
+    background: var(--tm-chrome);
+}
+
+.plan-tasks {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0.8rem 0 0;
+    counter-reset: squad-quest;
+}
+
+.plan-task {
+    position: relative;
+    counter-increment: squad-quest;
+    padding-inline-start: 2.7rem;
+}
+
+.plan-task::before {
+    position: absolute;
+    inset-inline-start: 0.9rem;
+    inset-block-start: 1rem;
+    display: grid;
+    place-items: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 1px solid var(--tm-border);
+    border-radius: 50%;
+    color: var(--tm-muted);
+    content: counter(squad-quest);
+    font-size: 0.66rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-task-header > div:first-child {
+    min-width: 0;
+}
+
+.plan-task-header h2 {
+    overflow-wrap: anywhere;
+}
+
+.plan-task-meta {
+    margin: 0.15rem 0 0;
+    color: var(--tm-muted);
+    font-size: 0.77rem;
+}
+
+.plan-task-meta strong {
+    color: var(--tm-text);
+}
+
+.plan-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.33rem;
+    margin: 0.4rem 0 0;
+}
+
+.plan-member {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.23rem 0.53rem;
+    border: 1px solid var(--tm-border);
+    border-radius: 0.36rem;
+    color: var(--tm-muted);
+    font-size: 0.75rem;
+}
+
+.plan-member span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.plan-member strong {
+    flex: 0 0 auto;
+    color: var(--tm-accent);
+    font-weight: 600;
+}
+
+.plan-member--done strong {
+    color: var(--tm-ready);
+}
+
+.plan-objectives {
+    margin-top: 0.65rem;
+    padding-top: 0.54rem;
+    border-top: 1px solid var(--tm-border);
+    font-size: 0.83rem;
+}
+
+.plan-objectives summary {
+    width: fit-content;
+    color: var(--tm-muted);
+    cursor: pointer;
+}
+
+.plan-objectives ul {
+    margin: 0.25rem 0 0;
+}
+
+.plan-objectives li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.7rem;
+    padding: 0.28rem 0;
+}
+
+.plan-objectives li + li {
+    border-top: 1px solid var(--tm-border);
+}
+
+.plan-objectives small {
+    margin-inline-start: 0.45rem;
+    color: var(--tm-muted);
+}
+
+.plan-objective-remaining {
+    display: block;
+    margin-top: 0.14rem;
+    color: var(--tm-muted);
+    font-size: 0.73rem;
+}
+
+.plan-completions {
+    margin-top: 0.85rem;
+}
+
+.plan-completions ol {
+    margin: 0.4rem 0 0;
+}
+
+.plan-completions li {
+    flex-wrap: wrap;
+    padding: 0.42rem 0;
+    border-top: 1px solid var(--tm-border);
+    font-size: 0.83rem;
+    overflow-wrap: anywhere;
+}
+
+.plan-completions time {
+    color: var(--tm-muted);
+    font-size: 0.75rem;
+}
+
+@media (max-width: 560px) {
+    .plan-notice,
+    .plan-controls,
+    .plan-completions {
+        padding-inline: 0.8rem;
+    }
+
+    .plan-task {
+        padding-inline-end: 0.66rem;
+    }
+
+    .plan-task-header {
+        flex-wrap: wrap;
+    }
+
+    .plan-import {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+    }
+}

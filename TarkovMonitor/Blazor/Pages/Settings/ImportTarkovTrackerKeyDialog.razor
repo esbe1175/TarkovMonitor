@@ -7,15 +7,10 @@
         <div class="tracker-dialog-note" role="note">
             <MudIcon Icon="@Icons.Material.Filled.Key" Size="Size.Small" Class="tracker-dialog-note__icon" />
             <span class="tracker-dialog-note__copy">
-                <strong>@LocalizationService.GetString("AddOrgTokenHeading")</strong>
-                <span>@LocalizationService.GetString("VerifyBeforeSaving")</span>
+                <span>The token appears under <strong>Unassigned</strong> after verification.</span>
             </span>
         </div>
 
-        <div class="tracker-dialog-section-heading">
-            <MudIcon Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small" />
-            <span>@LocalizationService.GetString("APIToken")</span>
-        </div>
         <div class="tracker-dialog-form-card">
             <MudTextField @bind-Value="apiKey"
                           Immediate="true"
@@ -26,8 +21,8 @@
                           Disabled="@(saving || cooldownSeconds > 0)"
                           Adornment="Adornment.End"
                           AdornmentIcon="@passwordIcon"
+                          AdornmentAriaLabel="@(showKey ? "Hide API token" : "Show API token")"
                           OnAdornmentClick="ToggleKeyVisibility" />
-            <span class="tracker-dialog-field-help">@LocalizationService.GetString("PasteFullKey")</span>
         </div>
         @if (!string.IsNullOrWhiteSpace(errorMessage))
         {
@@ -35,14 +30,14 @@
             @if (importException is TarkovTracker.MissingWritePermissionTokenException)
             {
                 <MudLink Href="@trackerTokenSettingsLink" Underline="Underline.None">
-                    <MudAlert Severity="@Severity.Info" Dense"true" Class="mt-2">@trackerTokenGenerateText</MudAlert>
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">@trackerTokenGenerateText</MudAlert>
                 </MudLink>
             }
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="@saving" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close" Class="tracker-dialog-footer-button">@LocalizationService.GetString("Cancel")</MudButton>
-        <MudButton Color="Color.Info" Variant="Variant.Filled" OnClick="Save" Disabled="@(saving || cooldownSeconds > 0 || string.IsNullOrWhiteSpace(apiKey))" StartIcon="@Icons.Material.Filled.Verified" Class="tracker-dialog-footer-button">
+        <MudButton OnClick="Cancel" Disabled="@saving" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close" Class="tracker-dialog-footer-button">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" Disabled="@(saving || cooldownSeconds > 0 || string.IsNullOrWhiteSpace(apiKey))" Class="tracker-dialog-footer-button">
             @if (saving)
             {
                 <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
@@ -132,7 +127,7 @@
                         $"Error: {ex.Message}",
                         "The API token was intentionally excluded from this report.");
                     MessageLog.AddMessage(report, "exception");
-                    errorMessage += LocalizationService.GetString("SanitizedReportAdded");
+            errorMessage += " A sanitized error report is available in Activity.";
                 }
                 else if (ex is TarkovTracker.MissingWritePermissionTokenException)
                 {

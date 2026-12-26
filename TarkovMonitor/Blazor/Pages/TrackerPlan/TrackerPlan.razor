@@ -1,0 +1,675 @@
+@page "/tracker/plan"
+@layout AppLayout
+@implements IDisposable
+@inject MainBlazorUI WindowHost
+@inject GameWatcher Watcher
+@inject LocalizationService Localization
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@{
+    var writableProfile = GetWritableProfile();
+    var activeProgress = writableProfile is null ? null : TarkovTracker.GetActiveProgressSnapshot(writableProfile);
+}
+
+<section class="tm-page squad-plan" aria-labelledby="plan-title">
+    <header class="tm-page-header">
+        <div>
+            <h1 id="plan-title">@Localization.GetString("TrackerSquad")</h1>
+            <p>@ModeLabel · @ProgressLabel</p>
+        </div>
+        <button type="button" class="plan-text-button" @onclick="OpenTeam">
+            @Localization.GetString("TrackerTeamOpen") <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
+        </button>
+    </header>
+
+    @if (team?.Status is TarkovTrackerTeamStatus.NotConfigured or TarkovTrackerTeamStatus.MissingPermission or TarkovTrackerTeamStatus.Unauthorized)
+    {
+        <div class="tm-panel plan-notice">
+            <span>@TeamSetupMessage</span>
+            <a class="tm-inline-link" href="/settings#tracker-settings">Tracker keys <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" /></a>
+        </div>
+    }
+
+    <section class="tm-panel plan-controls" aria-labelledby="plan-add-title">
+        <div class="plan-controls-heading">
+            <h2 id="plan-add-title">Pin a task</h2>
+            <div class="plan-controls-actions">
+                <button type="button" class="plan-text-button" disabled="@(pinned.Length == 0)" @onclick="CopyPlanAsync">
+                    <MudIcon Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" /> Copy plan code
+                </button>
+                <button type="button" class="plan-text-button" aria-expanded="@showImport.ToString().ToLowerInvariant()"
+                        aria-controls="plan-import" @onclick="() => showImport = !showImport">
+                    <MudIcon Icon="@Icons.Material.Outlined.ContentPaste" Size="Size.Small" /> Import plan
+                </button>
+            </div>
+        </div>
+        <label class="tm-visually-hidden" for="plan-search">Search quests</label>
+        <input id="plan-search" class="plan-input" type="search" placeholder="Search by quest name" maxlength="160" autocomplete="off"
+               @bind="search" @bind:event="oninput" disabled="@catalogLoading" />
+        @if (catalogLoading)
+        {
+            <p class="plan-muted" role="status">Loading the quest catalog…</p>
+        }
+        else if (catalogFailed)
+        {
+            <div class="plan-search-feedback">
+                <span>Quest details are unavailable. Your pins are still saved.</span>
+                <button type="button" class="plan-text-button" @onclick="RetryCatalogAsync">Retry catalog</button>
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(search))
+        {
+            var matches = FindTasks();
+            if (matches.Count == 0)
+            {
+                <p class="plan-muted" role="status">No unpinned quests found.</p>
+            }
+            else
+            {
+                <ul class="plan-search-results">
+                    @foreach (var task in matches)
+                    {
+                        <li @key="task.id">
+                            <button type="button" class="plan-search-result" @onclick="() => AddTask(task.id)" aria-label="@($"Pin {task.name}")">
+                                <span>@task.name</span><MudIcon Icon="@Icons.Material.Outlined.PushPin" Size="Size.Small" />
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+        }
+
+        @if (showImport)
+        {
+            <form id="plan-import" class="plan-import" @onsubmit="LoadPlanCode" @onsubmit:preventDefault>
+                <label for="plan-code">Paste a plan code from a teammate</label>
+                <input id="plan-code" class="plan-input" type="text" maxlength="24000" spellcheck="false" autocomplete="off" @bind="planCode" />
+                <button type="submit" class="plan-text-button">@(pinned.Length == 0 ? "Load plan" : "Replace current plan")</button>
+            </form>
+        }
+        @if (copiedCode is not null)
+        {
+            <label class="tm-visually-hidden" for="plan-copy-fallback">Plan code</label>
+            <input id="plan-copy-fallback" class="plan-input" value="@copiedCode" readonly />
+        }
+        @if (planError is not null)
+        {
+            <p class="plan-error" role="alert">@planError</p>
+        }
+        @if (feedback is not null)
+        {
+            <p class="plan-muted" role="status">@feedback</p>
+        }
+    </section>
+
+    @if (pinned.Length == 0)
+    {
+        <p class="plan-empty">Pin a quest to see where to go and who still needs it.</p>
+    }
+    else
+    {
+        <ol class="plan-tasks" aria-label="Ordered pinned quests">
+            @for (int index = 0; index < pinned.Length; index++)
+            {
+                var position = index;
+                var id = pinned[index];
+                var task = quests.GetValueOrDefault(id);
+                var taskName = TaskName(id);
+                var taskMaps = MapIds(task);
+                var visibleMembers = Members;
+                var selfDone = IsSelfComplete(activeProgress, id);
+                var done = visibleMembers.Count(member => HasCompletedTask(member, id, selfDone));
+                var unavailable = visibleMembers.Count(member => !(selfDone && member.IsSelf)
+                    && member.Tasks.GetValueOrDefault(id) is { Complete: false, Invalid: true });
+
+                <li class="tm-panel plan-task" @key="id">
+                    <header class="plan-task-header">
+                        <div>
+                            <h2>@taskName</h2>
+                            @if (visibleMembers.Count > 0)
+                            {
+                                <p class="plan-task-meta">
+                                    <strong>@(visibleMembers.Count - done - unavailable) remaining</strong> · @done done
+                                    @if (unavailable > 0) { <span> · @unavailable unavailable</span> }
+                                </p>
+                            }
+                            @if (taskMaps.Length > 0)
+                            {
+                                <div class="plan-task-links" aria-label="Quest maps">
+                                    @foreach (var mapId in taskMaps)
+                                    {
+                                        <button type="button" class="plan-text-button" @onclick="() => OpenMap(mapId, id)"
+                                                aria-label="@($"Show {taskName} on {MapName(mapId)}")">
+                                            <MudIcon Icon="@Icons.Material.Outlined.Place" Size="Size.Small" /> @MapName(mapId)
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" class="plan-text-button" @onclick="() => OpenTask(id)">Open in Tracker</button>
+                            }
+                            @if (task is not null && !selfDone)
+                            {
+                                <button type="button" class="plan-text-button plan-mark-complete"
+                                        disabled="@(writableProfile is null || writingTask is not null)"
+                                        title="@(writableProfile is null ? "Requires a verified Tracker key for your active EFT profile." : "Updates your own TarkovTracker progress")"
+                                        aria-label="@($"Mark {taskName} complete for yourself")" @onclick="() => MarkCompleteAsync(id)">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Check" Size="Size.Small" />
+                                    @(writingTask == id ? "Updating" : "Mark complete")
+                                </button>
+                            }
+                            else if (selfDone && !visibleMembers.Any(member => member.IsSelf))
+                            {
+                                <p class="plan-task-meta">Done for you</p>
+                            }
+                        </div>
+                        <div class="plan-reorder" aria-label="@($"Actions for {taskName}")">
+                            <button type="button" class="plan-icon-button" disabled="@(position == 0)"
+                                    title="Move up" aria-label="@($"Move {taskName} up")" @onclick="() => MoveTask(position, -1)">
+                                <MudIcon Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" />
+                            </button>
+                            <button type="button" class="plan-icon-button" disabled="@(position == pinned.Length - 1)"
+                                    title="Move down" aria-label="@($"Move {taskName} down")" @onclick="() => MoveTask(position, 1)">
+                                <MudIcon Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" />
+                            </button>
+                            <button type="button" class="plan-icon-button" title="Unpin" aria-label="@($"Unpin {taskName}")"
+                                    @onclick="() => RemoveTask(id)">
+                                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                            </button>
+                        </div>
+                    </header>
+                    @if (visibleMembers.Count > 0)
+                    {
+                        <ul class="plan-members" aria-label="Squad task status">
+                            @foreach (var member in visibleMembers)
+                            {
+                                var progress = member.Tasks.GetValueOrDefault(id);
+                                var memberDone = HasCompletedTask(member, id, selfDone);
+                                <li class="plan-member @(memberDone ? "plan-member--done" : null)" @key="member.Id">
+                                    <span>@(member.IsSelf ? $"{member.DisplayName} (you)" : member.DisplayName)</span>
+                                    <strong>@(memberDone ? "Done" : TaskStatus(progress))</strong>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (task?.objectives is { Count: > 0 } objectives)
+                    {
+                        <details class="plan-objectives">
+                            <summary>Objectives</summary>
+                            <ul>
+                                @foreach (var objective in objectives)
+                                {
+                                    if (string.IsNullOrWhiteSpace(objective.description))
+                                        continue;
+
+                                    var objectiveMap = objective.maps?.FirstOrDefault() ?? task.map;
+                                    var objectiveRemaining = ObjectiveRemaining(visibleMembers, id, objective.id, selfDone);
+                                    <li>
+                                        <span>
+                                            @objective.description
+                                            @if (objective.optional) { <small>Optional</small> }
+                                            @if (objectiveRemaining != null) { <span class="plan-objective-remaining">@objectiveRemaining</span> }
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(objectiveMap))
+                                        {
+                                            <button type="button" class="plan-text-button" @onclick="() => OpenMap(objectiveMap, id, objective.id)"
+                                                    aria-label="@($"Locate {objective.description} on {MapName(objectiveMap)}")">
+                                                <MudIcon Icon="@Icons.Material.Outlined.Place" Size="Size.Small" /> @MapName(objectiveMap)
+                                            </button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </li>
+            }
+        </ol>
+    }
+
+    @if (team?.Mode == scope.Mode && team.Completions is { Count: > 0 } completions)
+    {
+        <section class="tm-panel plan-completions" aria-labelledby="plan-completions-title">
+            <h2 id="plan-completions-title">Recent squad completions</h2>
+            <ol>
+                @foreach (var completion in completions.OrderByDescending(item => item.ObservedAt).Take(10))
+                {
+                    <li>
+                        <span><strong>@completion.DisplayName</strong> completed @TaskName(completion.TaskId)</span>
+                        <time datetime="@completion.ObservedAt.ToString("o")">Seen @completion.ObservedAt.ToLocalTime().ToString("g")</time>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+</section>
+
+@code {
+    [CascadingParameter(Name = "AppLayout")] public AppLayout? Layout { get; set; }
+
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? scopeRequests;
+    private TrackerSquadPlanScope scope = TrackerSquadPlanScope.FromProfile(null);
+    private int revision;
+    private bool disposed;
+    private bool catalogLoading;
+    private bool catalogFailed;
+    private bool showImport;
+    private string search = "";
+    private string planCode = "";
+    private string? planError;
+    private string? feedback;
+    private string? copiedCode;
+    private string? writingTask;
+    private string[] pinned = [];
+    private Dictionary<string, TarkovDev.Task> quests = new(StringComparer.Ordinal);
+    private Dictionary<string, TarkovDev.Map> maps = new(StringComparer.Ordinal);
+    private TarkovTrackerTeamSnapshot? team;
+
+    private IReadOnlyList<TarkovTrackerTeamMember> Members => team?.Mode == scope.Mode ? team.Members : [];
+    private string ModeLabel => scope.Mode switch
+    {
+        EftSessionMode.PVE => "PvE",
+        EftSessionMode.Seasonal => "Seasonal PvP",
+        _ => "PvP"
+    };
+
+    private string ProgressLabel => team?.Status switch
+    {
+        TarkovTrackerTeamStatus.Available when team.Mode != scope.Mode => "Squad progress is for another mode",
+        TarkovTrackerTeamStatus.Available when Members.Count > 1 || team.HiddenMemberCount > 0
+            => $"{Members.Count} sharing progress" + (team.HiddenMemberCount > 0 ? $" · {team.HiddenMemberCount} private" : ""),
+        TarkovTrackerTeamStatus.Available => "Personal progress",
+        TarkovTrackerTeamStatus.RateLimited => "Waiting to refresh squad progress",
+        TarkovTrackerTeamStatus.Unavailable => "Squad progress unavailable",
+        null => "Loading squad progress",
+        _ => "Squad progress disconnected"
+    };
+
+    private string TeamSetupMessage => team?.Status switch
+    {
+        TarkovTrackerTeamStatus.MissingPermission => "Use a Tracker key with permission to read team progress.",
+        TarkovTrackerTeamStatus.Unauthorized => "Check or replace the assigned Tracker key.",
+        _ => "Assign a TarkovTracker key to see your squad’s progress."
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Watcher.ProfileReady += OnProfileChanged;
+        Watcher.ProfileChanged += OnProfileChanged;
+        Watcher.GameStopped += OnGameStopped;
+        TarkovTracker.ProgressRetrieved += OnTrackerAvailabilityChanged;
+        TarkovTracker.TokenValidated += OnTrackerAvailabilityChanged;
+        TarkovTracker.TokenInvalid += OnTrackerAvailabilityChanged;
+        Localization.LanguageChanged += OnLanguageChanged;
+        await RefreshScopeAsync(force: true);
+        if (!disposed)
+            _ = PollProgressAsync();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            Layout?.SetTitle(Localization.GetString("TrackerSquad"));
+    }
+
+    private TrackerSquadPlanScope CurrentScope()
+    {
+        var current = GameWatcher.CurrentProfile.Snapshot();
+        return TrackerSquadPlanScope.FromProfile(current.HasIdentity
+            ? current
+            : TarkovTracker.GetLastKnownOrgProfile() ?? current);
+    }
+
+    private async Task RefreshScopeAsync(bool force = false)
+    {
+        if (disposed)
+            return;
+
+        var next = CurrentScope();
+        if (!force && next == scope)
+            return;
+
+        var scopeChanged = next != scope || revision == 0;
+        scope = next;
+        scopeRequests?.Cancel();
+        scopeRequests?.Dispose();
+        scopeRequests = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var version = ++revision;
+        var cancellation = scopeRequests.Token;
+        if (scopeChanged)
+        {
+            team = null;
+            quests = new(StringComparer.Ordinal);
+            maps = new(StringComparer.Ordinal);
+            pinned = [];
+            planError = null;
+            feedback = null;
+            copiedCode = null;
+            try
+            {
+                pinned = TrackerSquadPlanStore.Load(scope);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                planError = "The saved plan could not be opened.";
+            }
+        }
+
+        await Task.WhenAll(LoadCatalogAsync(version, scope, cancellation), LoadProgressAsync(version, cancellation));
+    }
+
+    private async Task LoadCatalogAsync(int version, TrackerSquadPlanScope requestScope, CancellationToken cancellation)
+    {
+        catalogLoading = true;
+        catalogFailed = false;
+        StateHasChanged();
+        try
+        {
+            var type = requestScope.CatalogType;
+            var tasksRequest = type == TarkovDev.LoadedProfileType && TarkovDev.Tasks.Count > 0
+                ? Task.FromResult(TarkovDev.Tasks)
+                : TarkovDev.GetTasks(type, cancellation);
+            var mapsRequest = type == TarkovDev.LoadedProfileType && TarkovDev.Maps.Count > 0
+                ? Task.FromResult(TarkovDev.Maps)
+                : TarkovDev.GetMaps(type, cancellation);
+            await Task.WhenAll(tasksRequest, mapsRequest);
+            if (version != revision || cancellation.IsCancellationRequested)
+                return;
+
+            quests = tasksRequest.Result
+                .Where(task => TrackerSquadPlanStore.IsTaskId(task.id))
+                .GroupBy(task => task.id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+            maps = mapsRequest.Result
+                .Where(map => !string.IsNullOrEmpty(map.id))
+                .GroupBy(map => map.id, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+            if (version == revision)
+                catalogFailed = true;
+        }
+        finally
+        {
+            if (version == revision && !cancellation.IsCancellationRequested)
+            {
+                catalogLoading = false;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task LoadProgressAsync(int version, CancellationToken cancellation)
+    {
+        try
+        {
+            var snapshot = await TarkovTrackerTeamProgress.Shared.GetAsync(cancellation);
+            if (version == revision && !cancellation.IsCancellationRequested)
+            {
+                team = snapshot;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+    }
+
+    private async Task PollProgressAsync()
+    {
+        var cancellation = lifetime.Token;
+        using var timer = new PeriodicTimer(TarkovTrackerTeamProgress.PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (disposed)
+                        return;
+                    if (scope != CurrentScope())
+                        await RefreshScopeAsync();
+                    else
+                        await LoadProgressAsync(revision, scopeRequests?.Token ?? cancellation);
+                });
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private Task RetryCatalogAsync() => LoadCatalogAsync(revision, scope, scopeRequests?.Token ?? lifetime.Token);
+
+    private IReadOnlyList<TarkovDev.Task> FindTasks()
+    {
+        var trimmed = search.Trim();
+        var selected = pinned.ToHashSet(StringComparer.Ordinal);
+        return quests.Values
+            .Where(task => !selected.Contains(task.id) && task.name?.Contains(trimmed, StringComparison.CurrentCultureIgnoreCase) == true)
+            .OrderByDescending(task => task.name.StartsWith(trimmed, StringComparison.CurrentCultureIgnoreCase))
+            .ThenBy(task => task.name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(8).ToList();
+    }
+
+    private string TaskName(string taskId) =>
+        quests.TryGetValue(taskId, out var quest) && !string.IsNullOrWhiteSpace(quest.name) ? quest.name : $"Task {taskId}";
+
+    private string MapName(string mapId) => maps.GetValueOrDefault(mapId)?.name ?? "Map";
+
+    private static string[] MapIds(TarkovDev.Task? task) => task is null ? [] :
+        new[] { task.map }.Concat(task.objectives?.SelectMany(objective => objective.maps ?? []) ?? [])
+            .OfType<string>().Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+
+    private static bool HasCompletedTask(TarkovTrackerTeamMember member, string id, bool selfDone) =>
+        (member.IsSelf && selfDone) || member.Tasks.GetValueOrDefault(id)?.Complete == true;
+
+    private string? ObjectiveRemaining(IReadOnlyList<TarkovTrackerTeamMember> members, string taskId, string? objectiveId, bool selfDone)
+    {
+        if (objectiveId is null || members.Count == 0)
+            return null;
+
+        var known = members.Where(member => (member.IsSelf && selfDone) || member.Tasks.GetValueOrDefault(taskId)?.Invalid != true
+            && member.Objectives.GetValueOrDefault(objectiveId)?.Invalid != true).ToArray();
+        if (known.Length == 0)
+            return null;
+        var remaining = known.Where(member => !HasCompletedTask(member, taskId, selfDone)
+            && member.Objectives.GetValueOrDefault(objectiveId)?.Complete != true).Select(member => member.DisplayName).ToArray();
+        return remaining.Length == 0 ? $"Done for {known.Length} sharing members" : $"Still needed by {string.Join(", ", remaining)}";
+    }
+
+    private static string TaskStatus(TarkovTrackerTeamTask? task) => task switch
+    {
+        { Complete: true } => "Done",
+        { Invalid: true } => "Unavailable",
+        { Failed: true } => "Failed",
+        { Active: true } => "In progress",
+        _ => "Remaining"
+    };
+
+    private void AddTask(string id)
+    {
+        if (pinned.Contains(id, StringComparer.Ordinal))
+            return;
+        if (SavePins([.. pinned, id]))
+            search = "";
+    }
+
+    private void RemoveTask(string id) => SavePins(pinned.Where(task => task != id).ToArray());
+
+    private void MoveTask(int position, int increment)
+    {
+        var to = position + increment;
+        if (position < 0 || position >= pinned.Length || to < 0 || to >= pinned.Length)
+            return;
+        var sorted = pinned.ToArray();
+        (sorted[position], sorted[to]) = (sorted[to], sorted[position]);
+        SavePins(sorted);
+    }
+
+    private bool SavePins(string[] next)
+    {
+        try
+        {
+            TrackerSquadPlanStore.Save(scope, next);
+            pinned = next;
+            planError = null;
+            feedback = null;
+            copiedCode = null;
+            return true;
+        }
+        catch (InvalidDataException exception)
+        {
+            planError = exception.Message;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            planError = "The changes could not be saved.";
+        }
+        return false;
+    }
+
+    private async Task CopyPlanAsync()
+    {
+        var code = TrackerSquadPlanStore.Export(scope.Mode, pinned);
+        try
+        {
+            await WindowHost.InvokeAsync(() => Clipboard.SetText(code));
+            feedback = "Plan code copied. Teammates can import it in Squad plan.";
+            copiedCode = null;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            copiedCode = code;
+            feedback = "Select the plan code to copy it.";
+        }
+    }
+
+    private void LoadPlanCode()
+    {
+        try
+        {
+            var next = TrackerSquadPlanStore.Import(scope.Mode, planCode);
+            if (!SavePins(next))
+                return;
+            planCode = "";
+            showImport = false;
+            feedback = $"Imported {next.Length} pinned quests.";
+        }
+        catch (InvalidDataException exception)
+        {
+            planError = exception.Message;
+        }
+    }
+
+    private Profile? GetWritableProfile()
+    {
+        if (disposed || GameWatcher.ReadingPastLogs || TarkovTracker.IsLegacyService || !Watcher.IsGameRunning)
+            return null;
+
+        var profile = GameWatcher.CurrentProfile.Snapshot();
+        return profile.HasIdentity && profile.SupportsTarkovTrackerWrites
+            && TrackerSquadPlanScope.FromProfile(profile) == scope
+            && TarkovTracker.GetActiveProgressSnapshot(profile) is not null ? profile : null;
+    }
+
+    private bool IsSelfComplete(TarkovTracker.ProgressResponse? progress, string taskId) =>
+        progress?.data?.tasksProgress?.Find(task => task.id == taskId)?.complete == true
+        || Members.Any(member => member.IsSelf && member.Tasks.GetValueOrDefault(taskId)?.Complete == true);
+
+    private async Task MarkCompleteAsync(string taskId)
+    {
+        var profile = GetWritableProfile();
+        if (profile is null || writingTask is not null || !pinned.Contains(taskId, StringComparer.Ordinal)
+            || !quests.ContainsKey(taskId) || IsSelfComplete(TarkovTracker.GetActiveProgressSnapshot(profile), taskId))
+            return;
+
+        writingTask = taskId;
+        try
+        {
+            var taskName = TaskName(taskId);
+            var accepted = await DialogService.ShowMessageBoxAsync("Mark quest complete",
+                $"Mark {taskName} complete for your active {ModeLabel} profile in TarkovTracker?",
+                yesText: "Mark complete", cancelText: "Cancel");
+            if (accepted != true || disposed)
+                return;
+
+            var current = GetWritableProfile();
+            if (current is null || current.Id != profile.Id || current.AccountId != profile.AccountId
+                || current.SessionMode != profile.SessionMode || !pinned.Contains(taskId, StringComparer.Ordinal))
+            {
+                planError = "Your active profile or plan changed. Review the quest and try again.";
+                return;
+            }
+
+            if (IsSelfComplete(TarkovTracker.GetActiveProgressSnapshot(current), taskId))
+                return;
+
+            var selfId = team?.Mode == current.SessionMode ? team.SelfId : null;
+            await TarkovTracker.SetTaskComplete(taskId, profile.Id, profile.SessionMode, profile.AccountId);
+            if (!disposed && TrackerSquadPlanScope.FromProfile(profile) == scope)
+            {
+                planError = null;
+                feedback = $"Marked {taskName} complete for you in TarkovTracker.";
+                StateHasChanged();
+                if (!string.IsNullOrEmpty(selfId))
+                    await UpdateConfirmedSelfCompletionAsync(profile, selfId, taskId);
+            }
+        }
+        catch (Exception)
+        {
+            if (!disposed && TrackerSquadPlanScope.FromProfile(profile) == scope)
+                planError = "Could not confirm the update. Check your Tracker key and refresh your squad progress before retrying.";
+        }
+        finally
+        {
+            writingTask = null;
+        }
+    }
+
+    private async Task UpdateConfirmedSelfCompletionAsync(Profile profile, string selfId, string taskId)
+    {
+        try
+        {
+            var overlay = await TarkovTrackerTeamProgress.Shared.ApplyConfirmedSelfCompletionAsync(profile, selfId, taskId, lifetime.Token);
+            if (!disposed && overlay is not null && TrackerSquadPlanScope.FromProfile(profile) == scope
+                && team?.SelfId == selfId && (team.CheckedAt is null || team.CheckedAt <= overlay.CheckedAt))
+                team = overlay;
+        }
+        catch (OperationCanceledException) when (disposed) { }
+    }
+
+    private void OpenMap(string mapId, string taskId, string? objectiveId = null) =>
+        OpenBrowser(TrackerBrowserLinks.Map(mapId, taskId, objectiveId));
+
+    private void OpenTask(string taskId) => OpenBrowser(TrackerBrowserLinks.Task(taskId));
+
+    private void OpenTeam() => OpenBrowser(TrackerBrowserLinks.Team);
+
+    private void OpenBrowser(Uri address)
+    {
+        if (!TrackerBrowserLinks.TryOpen(address))
+            Snackbar.Add(Localization.GetString("TrackerBrowserUnavailable"), Severity.Error);
+    }
+
+    private void OnProfileChanged(object? sender, ProfileEventArgs e) => _ = InvokeAsync(() => RefreshScopeAsync());
+    private void OnGameStopped(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    private void OnTrackerAvailabilityChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged(object? sender, EventArgs e) => _ = InvokeAsync(() => RefreshScopeAsync(force: true));
+
+    public void Dispose()
+    {
+        disposed = true;
+        Watcher.ProfileReady -= OnProfileChanged;
+        Watcher.ProfileChanged -= OnProfileChanged;
+        Watcher.GameStopped -= OnGameStopped;
+        TarkovTracker.ProgressRetrieved -= OnTrackerAvailabilityChanged;
+        TarkovTracker.TokenValidated -= OnTrackerAvailabilityChanged;
+        TarkovTracker.TokenInvalid -= OnTrackerAvailabilityChanged;
+        Localization.LanguageChanged -= OnLanguageChanged;
+        lifetime.Cancel();
+        scopeRequests?.Dispose();
+        lifetime.Dispose();
+    }
+}

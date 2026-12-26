@@ -1,4 +1,4 @@
-﻿@using System.ComponentModel
+@using System.ComponentModel
 @implements IDisposable
 @inject GameWatcher eft
 @inject MessageLog messageLog
@@ -6,53 +6,59 @@
 
 <MudDialog Class="tm-dialog-shell tm-dialog-shell--read-past" TitleClass="tm-dialog-title" ContentClass="tm-dialog-content tm-dialog-content--read-past" ActionsClass="tm-dialog-actions">
     <DialogContent>
-        <MudText>
-            @LocalizationService.GetString("LastProfileLoaded"):
-            @if (HasLastLoadedProfileRoute)
+        <div class="read-past-fields">
+            <div class="read-past-profile">
+                <span>@LocalizationService.GetString("LastProfileLoaded")</span>
+                @if (HasLastLoadedProfileRoute)
+                {
+                    <MudLink Class="tm-profile-link" Href="@LastLoadedProfileUrl">@LastProfileName (@GetProfileTypeDisplayName(LastLoadedProfileType))</MudLink>
+                }
+                else
+                {
+                    <strong>No EFT profile loaded.</strong>
+                }
+                <p>@LocalizationService.GetString("IfYouWantToUpdateProgressForDifferentProfile")</p>
+            </div>
+            @if (eft.IsGameRunning)
             {
-                <MudLink Class="tm-profile-link" Href="@LastLoadedProfileUrl">@LastProfileName (@GetProfileTypeDisplayName(LastLoadedProfileType))</MudLink>
+                <MudAlert Severity="Severity.Warning" Dense="true">Close Escape from Tarkov before importing historical task updates.</MudAlert>
+            }
+            @if (string.IsNullOrEmpty(customWatcher.LogsPath) || breakpoints is { Count: 0 })
+            {
+                <p>@LocalizationService.GetString("CouldNotFindEFTInstallation")</p>
+            }
+            else if (breakpoints == null)
+            {
+                <div role="status" class="read-past-progress">
+                    <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                    <span>Looking for log files…</span>
+                </div>
             }
             else
             {
-                <span>@LocalizationService.GetString("NoEftProfileLoaded")</span>
-            }
-        </MudText>
-        <MudText>
-            @LocalizationService.GetString("IfYouWantToUpdateProgressForDifferentProfile")
-        </MudText>
-        @if (eft.IsGameRunning)
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
-                @LocalizationService.GetString("ReadPastLogsUnavailableWhileRunning")
-            </MudAlert>
-        }
-        @if (customWatcher.LogsPath != "")
-        {
-            if (breakpoints != null)
-            {
-                <MudSelect @bind-Value="selectedBreakpoint" Label="@LocalizationService.GetString("ReadPreviousLogsLabel")" RelativeWidth="DropdownWidth.Adaptive" HelperText="@LocalizationService.GetString("ChooseStartingPointHelperText")" OpenIcon="@Icons.Material.Filled.TextSnippet" AdornmentColor="Color.Secondary" PopoverFixed="false" Modal="false" MaxHeight="280" Margin="Margin.Dense" Dense="true" Class="tm-select tm-select--dialog" PopoverClass="tm-select-popover" ListClass="tm-select-list">
+                <MudSelect @bind-Value="selectedBreakpoint" Label="@LocalizationService.GetString("ReadPreviousLogsLabel")" Variant="Variant.Outlined" RelativeWidth="DropdownWidth.Adaptive" OpenIcon="@Icons.Material.Outlined.ExpandMore" PopoverFixed="false" Modal="false" MaxHeight="280" Margin="Margin.Dense" Dense="true" Disabled="@IsProcessing" Class="tm-select tm-select--dialog" PopoverClass="tm-select-popover" ListClass="tm-select-list">
                     @foreach (LogDetails breakpoint in breakpoints)
                     {
                         <MudSelectItem Value="@breakpoint">@breakpoint.Profile.DisplayName | @breakpoint.Version | @breakpoint.Date.ToLongDateString() - @LocalizationService.FormatRelativeTime(breakpoint.Date)</MudSelectItem>
                     }
                 </MudSelect>
                 <p>@LocalizationService.GetString("SelectStartingPointDescription")</p>
-                <p><strong>@LocalizationService.GetString("WarningMessage")</strong></p>
+                <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
+                    @LocalizationService.GetString("WarningMessage")
+                </MudAlert>
             }
-            else
+            @if (IsProcessing)
             {
-                <MudProgressCircular Color="Color.Info" Indeterminate="true" />
+                <div role="status" class="read-past-progress">
+                    <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                    <span>Reading logs and syncing tasks…</span>
+                </div>
             }
-            
-        }
-        else
-        {
-            <span>@LocalizationService.GetString("CouldNotFindEFTInstallation")</span>
-        }
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Disabled="@IsProcessing">@LocalizationService.GetString("Cancel")</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit" Disabled="@(SubmitDisabled || IsProcessing || eft.IsGameRunning)">@LocalizationService.GetString("Ok")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit" Disabled="@(SubmitDisabled || IsProcessing || eft.IsGameRunning)">@LocalizationService.GetString("ReadPreviousLogs")</MudButton>
     </DialogActions>
 </MudDialog>
 @code {

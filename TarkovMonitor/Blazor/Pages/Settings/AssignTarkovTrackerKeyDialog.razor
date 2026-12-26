@@ -13,19 +13,6 @@
             </span>
         </div>
 
-        <div class="tracker-profile-guidance" role="note">
-            @if (IsReassign)
-            {
-                <span class="tracker-profile-guidance-item"><b>@LocalizationService.GetString("MoveKey")</b><span>@LocalizationService.GetString("NoKeyAssigned")</span></span>
-                <span class="tracker-profile-guidance-item"><b>@LocalizationService.GetString("SwapKeys")</b><span>@LocalizationService.GetString("KeyAlreadyAssigned")</span></span>
-            }
-            else
-            {
-                <span class="tracker-profile-guidance-item"><b>@LocalizationService.GetString("Available")</b><span>@LocalizationService.GetString("NoKeyAssigned")</span></span>
-                <span class="tracker-profile-guidance-item"><b>@LocalizationService.GetString("Unavailable")</b><span>@LocalizationService.GetString("KeyAlreadyAssigned")</span></span>
-            }
-        </div>
-
         @if (selectedProfile != null)
         {
             <div class="tracker-profile-confirm">
@@ -125,8 +112,8 @@
         }
         else
         {
-            <MudButton OnClick="Back" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="tracker-dialog-footer-button">@LocalizationService.GetString("Back")</MudButton>
-            <MudButton Color="Color.Info" Variant="Variant.Filled" OnClick="Confirm" StartIcon="@Icons.Material.Filled.CheckCircle" Class="tracker-dialog-footer-button">@ActionLabel</MudButton>
+            <MudButton OnClick="Back" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="tracker-dialog-footer-button">Back</MudButton>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Confirm" Class="tracker-dialog-footer-button">@ActionLabel</MudButton>
         }
     </DialogActions>
 </MudDialog>

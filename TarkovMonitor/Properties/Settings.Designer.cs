@@ -226,6 +226,42 @@ namespace TarkovMonitor.Properties {
                 this["notificationsDevice"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("{}")]
+        public string notificationSoundModes {
+            get {
+                return ((string)(this["notificationSoundModes"]));
+            }
+            set {
+                this["notificationSoundModes"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("100")]
+        public int notificationVolume {
+            get {
+                return ((int)(this["notificationVolume"]));
+            }
+            set {
+                this["notificationVolume"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool varyRadioCues {
+            get {
+                return ((bool)(this["varyRadioCues"]));
+            }
+            set {
+                this["varyRadioCues"] = value;
+            }
+        }
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]

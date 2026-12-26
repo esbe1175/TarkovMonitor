@@ -1,41 +1,232 @@
+.settings-page {
+    max-width: 76rem;
+}
+
+.settings-sections {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.settings-panel {
+    display: grid;
+    gap: 0.9rem;
+    min-width: 0;
+    padding: 1rem;
+    scroll-margin-top: 1rem;
+}
+
+.settings-panel h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    color: var(--tm-text);
+    font-size: 1rem;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.settings-panel h2 img {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.settings-panel h2 ::deep .mud-icon-root {
+    color: var(--tm-muted);
+    flex-shrink: 0;
+}
+
+.settings-panel h2 ::deep .tm-section-link {
+    text-underline-offset: 0.13em;
+}
+
+.settings-fields,
+.settings-group,
+.settings-toggles {
+    display: grid;
+    min-width: 0;
+}
+
+.settings-fields {
+    gap: 0.65rem;
+}
+
+.settings-group {
+    gap: 0.4rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--tm-border);
+}
+
+.settings-toggles ::deep .mud-switch {
+    display: flex;
+    width: 100%;
+    min-height: 2.45rem;
+    margin: 0;
+}
+
+.settings-toggles ::deep .mud-switch .mud-typography {
+    font-size: 0.9rem;
+}
+
+.settings-toggles ::deep .mud-switch-span {
+    width: 48px;
+    height: 36px;
+    padding: 9px 5px;
+}
+
+.settings-toggles ::deep .mud-switch-span .mud-switch-track {
+    border: 1px solid #606367;
+    border-radius: 999px;
+    background: var(--tm-raised);
+    opacity: 1;
+}
+
+.settings-toggles ::deep .mud-switch-base {
+    padding: 11px 7px;
+}
+
+.settings-toggles ::deep .mud-switch-base.mud-checked {
+    transform: translateX(20px);
+}
+
+.settings-toggles ::deep .mud-switch-base.mud-checked + .mud-switch-track {
+    border-color: var(--tm-accent);
+    background: var(--tm-accent);
+    opacity: 1;
+}
+
+.settings-toggles ::deep .mud-switch-thumb-medium {
+    width: 14px;
+    height: 14px;
+    background: var(--tm-muted);
+    box-shadow: none;
+}
+
+.settings-toggles ::deep .mud-checked .mud-switch-thumb-medium {
+    background: var(--tm-chrome);
+}
+
+.settings-toggles ::deep .mud-switch-base.mud-switch-disabled + .mud-switch-track {
+    opacity: 0.46 !important;
+}
+
+.settings-toggles ::deep .mud-switch-span:has(input:focus-visible) .mud-switch-track {
+    outline: 2px solid var(--tm-accent);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-toggles ::deep .mud-switch-base,
+    .settings-toggles ::deep .mud-switch-track { transition: none; }
+}
+
+.settings-toggles--nested {
+    margin-top: 0.6rem;
+    padding: 0.3rem 0.7rem 0.55rem;
+    border: 1px solid var(--tm-border);
+    border-radius: 0.45rem;
+}
+
+.settings-toggles--nested legend {
+    padding: 0 0.35rem;
+    color: var(--tm-muted);
+    font-size: 0.78rem;
+}
+
+.settings-field-with-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: center;
+}
+
+.settings-actions,
+.settings-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.settings-panel-heading {
+    justify-content: space-between;
+}
+
+.settings-panel-heading .settings-help {
+    margin-top: 0.25rem;
+}
+
+.settings-help {
+    margin: 0;
+    color: var(--tm-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+.settings-shortcut {
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--tm-border);
+}
+
+.tracker-service-fields {
+    grid-template-columns: minmax(0, 18rem) auto;
+    justify-content: start;
+    align-items: center;
+}
+
+.tracker-current-profile {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.65rem;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.tracker-current-profile dt {
+    color: var(--tm-muted);
+}
+
+.tracker-current-profile dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 880px) {
+    .settings-sections {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .settings-panel--wide {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 520px) {
+    .tracker-service-fields {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+    }
+}
+
 .tracker-key-manager {
-    --tracker-border: rgba(255, 255, 255, 0.11);
-    --tracker-border-hover: rgba(104, 164, 255, 0.42);
-    --tracker-surface: rgba(255, 255, 255, 0.025);
-    --tracker-surface-raised: rgba(255, 255, 255, 0.045);
-    margin-top: 0.42rem;
+    display: grid;
+    gap: 0.45rem;
 }
 
 .tracker-key-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
-    margin: 0;
-    padding: 0 0 0.45rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.085);
+    gap: 0.45rem;
 }
 
 .tracker-drawer,
 .tracker-account-drawer {
     overflow: hidden;
-    border: 1px solid var(--tracker-border);
-    background: linear-gradient(135deg, rgba(32, 33, 37, 0.96), rgba(21, 22, 25, 0.96));
-    transition: border-color 160ms ease, box-shadow 160ms ease;
-}
-
-.tracker-drawer {
-    border-radius: 13px;
-}
-
-.tracker-account-drawer {
-    border-radius: 9px;
-}
-
-.tracker-drawer:hover,
-.tracker-account-drawer:hover {
-    border-color: var(--tracker-border-hover);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--tm-border);
+    border-radius: 0.45rem;
 }
 
 .tracker-drawer-toggle,
@@ -44,11 +235,11 @@
     align-items: center;
     gap: 0.55rem;
     min-width: 0;
-    flex: 1 1 auto;
     padding: 0.68rem 0.8rem;
     border: 0;
     color: inherit;
     background: transparent;
+    font: inherit;
     text-align: left;
     cursor: pointer;
 }
@@ -63,18 +254,18 @@
 .tracker-account-toggle:hover,
 .tracker-drawer-toggle:focus-visible,
 .tracker-account-toggle:focus-visible {
-    background-color: rgba(94, 151, 235, 0.09);
-    outline: none;
+    background-color: rgba(255, 255, 255, 0.05);
 }
 
 .tracker-drawer-toggle:focus-visible,
 .tracker-account-toggle:focus-visible {
-    box-shadow: inset 0 0 0 2px rgba(104, 164, 255, 0.72);
+    outline: 1px solid var(--tm-accent);
+    outline-offset: -2px;
 }
 
-.tracker-chevron {
+.tracker-drawer ::deep .tracker-chevron {
     flex: 0 0 auto;
-    color: #78aefb;
+    color: var(--tm-muted);
 }
 
 .tracker-drawer-title,
@@ -93,12 +284,11 @@
     min-width: 1.55rem;
     height: 1.35rem;
     padding: 0 0.38rem;
-    border: 1px solid rgba(120, 174, 251, 0.35);
-    border-radius: 999px;
-    color: #b9d4ff;
-    background: rgba(72, 126, 206, 0.16);
-    font-size: 0.68rem;
-    font-weight: 700;
+    border: 1px solid var(--tm-border);
+    border-radius: 0.3rem;
+    color: var(--tm-muted);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .tracker-drawer-content {
@@ -109,44 +299,33 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    margin: 0 0 0.55rem;
-    padding: 0.48rem 0.58rem;
-    border: 1px solid rgba(143, 130, 95, 0.35);
-    border-radius: 8px;
-    color: rgba(255, 255, 255, 0.76);
-    background: rgba(143, 130, 95, 0.08);
-    font-size: 0.72rem;
-    line-height: 1.35;
+    margin: 0 0 0.35rem;
+    padding: 0.4rem 0.2rem;
+    color: var(--tm-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
 }
 
-.tracker-state-note-icon {
+.tracker-state-note ::deep .tracker-state-note-icon {
     flex: 0 0 auto;
     margin-top: 0.03rem;
-    color: #c2b27e;
+    color: var(--tm-muted);
 }
 
-.tracker-state-note-icon--bound {
-    color: #8ce0b8;
+.tracker-state-note ::deep .tracker-state-note-icon--bound {
+    color: var(--mud-palette-success);
 }
 
-.tracker-manager-warning {
-    margin-bottom: 0.45rem;
-    padding: 0.36rem 0.55rem;
-    border-color: rgba(229, 176, 70, 0.42);
-    background: rgba(159, 112, 28, 0.1);
-}
-
-.tracker-empty-state {
-    padding: 0.7rem 0.25rem;
-    color: rgba(255, 255, 255, 0.6);
+.tracker-drawer ::deep .tracker-empty-state {
+    padding: 0.45rem 0.25rem;
+    color: var(--tm-muted);
 }
 
 .tracker-pending-card,
 .tracker-profile-row {
     padding: 0.48rem 0.62rem;
-    border: 1px solid var(--tracker-border);
-    border-radius: 7px;
-    background: var(--tracker-surface);
+    border: 1px solid var(--tm-border);
+    border-radius: 0.35rem;
 }
 
 .tracker-profile-row {
@@ -183,7 +362,7 @@
     gap: 0.05rem;
 }
 
-.tracker-filter {
+.tracker-drawer ::deep .tracker-filter {
     margin: 0.05rem 0 0.5rem;
 }
 
@@ -191,55 +370,21 @@
     max-height: 360px;
     overflow-y: auto;
     padding: 0.1rem 0.28rem 0.1rem 0;
-    scrollbar-color: rgba(120, 174, 251, 0.7) rgba(255, 255, 255, 0.04);
     scrollbar-width: thin;
 }
 
 .tracker-account-heading {
     display: grid;
-    grid-template-columns: minmax(11rem, 1fr) 10rem 10.4rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 10rem) auto;
     align-items: center;
     column-gap: 0.35rem;
     min-height: 2.65rem;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.035), transparent);
-    transition: background-color 160ms ease, box-shadow 160ms ease;
-}
-
-.tracker-account-heading:hover,
-.tracker-account-heading:focus-within {
-    background-color: rgba(94, 151, 235, 0.09);
-}
-
-.tracker-account-heading:focus-within {
-    box-shadow: inset 0 0 0 2px rgba(104, 164, 255, 0.72);
-}
-
-.tracker-account-drawer {
-    position: relative;
-}
-
-.tracker-account-drawer::before {
-    position: absolute;
-    z-index: 1;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 2px;
-    background: linear-gradient(180deg, #78aefb, rgba(194, 178, 126, 0.55));
-    content: "";
-    opacity: 0.58;
-    pointer-events: none;
+    background: rgba(255, 255, 255, 0.025);
 }
 
 .tracker-account-toggle {
     width: 100%;
     padding: 0.34rem 0.62rem;
-}
-
-.tracker-account-toggle:hover,
-.tracker-account-toggle:focus-visible {
-    background-color: transparent;
-    box-shadow: none;
 }
 
 .tracker-account-actions {
@@ -266,10 +411,10 @@
 }
 
 .tracker-account-subtitle,
-.tracker-token {
+.tracker-key-copy ::deep .tracker-token {
     overflow: hidden;
-    color: rgba(255, 255, 255, 0.58);
-    font-size: 0.7rem;
+    color: var(--tm-muted);
+    font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -289,14 +434,14 @@
     gap: 0.45rem;
 }
 
-.tracker-profile-identity .mud-typography {
+.tracker-profile-identity ::deep .mud-typography {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.tracker-profile-identity .tracker-token {
+.tracker-profile-identity ::deep .tracker-token {
     flex: 0 1 auto;
 }
 

@@ -1,9 +1,9 @@
-﻿@inject GameWatcher eft
+@inject GameWatcher eft
 @inject LocalizationService LocalizationService
 
 <MudDialog>
     <DialogContent>
-        <MudSelect @bind-Value="gameLogType" Label="@LocalizationService.GetString("LogType")" RelativeWidth="DropdownWidth.Adaptive" HelperText="@LocalizationService.GetString("LogTypeHelper")" OpenIcon="@Icons.Material.Filled.TextSnippet" AdornmentColor="Color.Secondary" PopoverFixed="false" Modal="false" MaxHeight="280" Margin="Margin.Dense" Dense="true" Class="tm-select tm-select--dialog" PopoverClass="tm-select-popover" ListClass="tm-select-list">
+        <MudSelect @bind-Value="gameLogType" Label="Log type" Variant="Variant.Outlined" RelativeWidth="DropdownWidth.Adaptive" OpenIcon="@Icons.Material.Outlined.ExpandMore" PopoverFixed="false" Modal="false" MaxHeight="280" Margin="Margin.Dense" Dense="true" Class="tm-select tm-select--dialog" PopoverClass="tm-select-popover" ListClass="tm-select-list">
             @foreach (GameLogType item in Enum.GetValues(typeof(GameLogType)))
             {
                 <MudSelectItem Value="@item">@item</MudSelectItem>
@@ -13,11 +13,11 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">@LocalizationService.GetString("Cancel")</MudButton>
-        <MudButton Color="Color.Primary" OnClick="Submit">@LocalizationService.GetString("Submit")</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">@LocalizationService.GetString("Submit")</MudButton>
     </DialogActions>
 </MudDialog>
 @code {
-    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
 
     void Cancel() => MudDialog.Cancel();
 

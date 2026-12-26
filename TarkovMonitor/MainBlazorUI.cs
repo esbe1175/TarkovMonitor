@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Components.WebView.WindowsForms;
+using Microsoft.AspNetCore.Components.WebView.WindowsForms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Web.WebView2.Core;
@@ -73,10 +73,7 @@ namespace TarkovMonitor
         private readonly GroupManager groupManager;
         private readonly TimersManager timersManager;
         private readonly Updating.UpdateCoordinator updateCoordinator;
-        private readonly System.Timers.Timer runthroughTimer;
-        private readonly System.Timers.Timer scavCooldownTimer;
         private LocalizationService localizationService;
-        private bool inRaid;
         private bool gameWatcherStarted;
         private int trackerStatusTransitionDepth;
         private FormWindowState lastPublishedWindowState = FormWindowState.Normal;
@@ -114,7 +111,6 @@ namespace TarkovMonitor
             // delay or second native-host repaint.
             Opacity = startupHeldForSplash ? 0 : 1;
             this.TopMost = Properties.Settings.Default.stayOnTop;
-            inRaid = false;
 
             // Singleton message log used to record and display messages for TarkovMonitor
             diagnostics = diagnosticsService ?? new DiagnosticsService();
@@ -162,6 +158,7 @@ namespace TarkovMonitor
             blazorWebView1.Services = serviceProvider;
             localizationService = serviceProvider.GetRequiredService<LocalizationService>();
             blazorWebView1.RootComponents.Add<TarkovMonitor.Blazor.App>("#app");
+            blazorWebView1.RootComponents.Add<Microsoft.AspNetCore.Components.Web.HeadOutlet>("head::after");
             //services.AddSingleton<TarkovDevRepository>(tarkovdevRepository);
             // Add event watchers
             eft.FleaSold += Eft_FleaSold;
@@ -266,18 +263,8 @@ namespace TarkovMonitor
 
             blazorWebView1.WebView.CoreWebView2InitializationCompleted += WebView_CoreWebView2InitializationCompleted;
 
-            runthroughTimer = new System.Timers.Timer(Properties.Settings.Default.runthroughTime.TotalMilliseconds)
-            {
-                AutoReset = false,
-                Enabled = false
-            };
-            runthroughTimer.Elapsed += RunthroughTimer_Elapsed;
-            scavCooldownTimer = new System.Timers.Timer(TimeSpan.FromSeconds(TarkovDev.ScavCooldownSeconds()).TotalMilliseconds)
-            {
-                AutoReset = false,
-                Enabled = false
-            };
-            scavCooldownTimer.Elapsed += ScavCooldownTimer_Elapsed;
+            timersManager.RunThroughCompleted += RunThroughCompleted;
+            timersManager.ScavCooldownCompleted += ScavCooldownCompleted;
         }
 
         public bool IsMaximized => WindowState == FormWindowState.Maximized;
@@ -649,25 +636,27 @@ namespace TarkovMonitor
             }
         }
 
-        private void ScavCooldownTimer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
+        private void ScavCooldownCompleted(object? sender, EventArgs e)
         {
-            if (!Properties.Settings.Default.scavCooldownAlert)
+            if (closing || !Properties.Settings.Default.scavCooldownAlert
+                || timersManager.ScavAvailableAt is null || timersManager.ScavCooldownRemaining > TimeSpan.Zero)
             {
                 return;
             }
-            if (!inRaid)
+            if (!timersManager.IsRaidActive)
             {
                 Sound.Play("scav_available");
             }
-            messageLog.AddMessage(localizationService.GetString("ScavAvailable"), "info");
+            messageLog.AddMessage("Your Scav is available.", "raid");
         }
 
-        private void RunthroughTimer_Elapsed(object? sender, System.Timers.ElapsedEventArgs e)
+        private void RunThroughCompleted(object? sender, EventArgs e)
         {
-            if (Properties.Settings.Default.runthroughAlert)
+            if (!closing && Properties.Settings.Default.runthroughAlert
+                && timersManager.IsRunThroughApplicable && timersManager.RunThroughRemaining == TimeSpan.Zero)
             {
                 Sound.Play("runthrough_over");
-                messageLog.AddMessage(localizationService.GetString("RunthroughPeriodOver"), "info");
+                messageLog.AddMessage("The run-through period is over.", "raid");
             }
         }
 
@@ -723,24 +712,16 @@ namespace TarkovMonitor
 
         private async void Eft_RaidEnded(object? sender, RaidInfoEventArgs e)
         {
-            inRaid = false;
             await ResumeMediaAfterRaid();
             
             //groupManager.Stale = true;
-            MonitorMessage monMessage = new(localizationService.GetString("RaidEndedOn", e.RaidInfo.Map?.name));
+            MonitorMessage monMessage = new($"Raid ended on {e.RaidInfo.Map?.name}.", "raid");
 
             if (e.RaidInfo.Screenshots.Count > 0) {
                 Handle_Screenshots(e, monMessage);
             }
 
             messageLog.AddMessage(monMessage);
-            runthroughTimer.Stop();
-            if (Properties.Settings.Default.scavCooldownAlert && (e.RaidInfo.RaidType == RaidType.Scav || e.RaidInfo.RaidType == RaidType.PVE))
-            {
-                scavCooldownTimer.Stop();
-                scavCooldownTimer.Interval = TimeSpan.FromSeconds(TarkovDev.ResetScavCoolDown()).TotalMilliseconds;
-                scavCooldownTimer.Start();
-            }
         }
 
         private void Eft_GroupRaidSettings(object? sender, LogContentEventArgs<GroupRaidSettingsLogContent> e)
@@ -1105,7 +1086,7 @@ namespace TarkovMonitor
 
         private void StartGameWatcher()
         {
-            if (gameWatcherStarted)
+            if (gameWatcherStarted && eft.OverviewStatus.Snapshot.LogConnection != GameLogConnection.Unavailable)
             {
                 return;
             }
@@ -1409,17 +1390,17 @@ namespace TarkovMonitor
             {
                 Sound.Play("match_found");
             }
-            var mapName = e.RaidInfo.Map?.name ?? localizationService.GetString("UnknownMap");
-            messageLog.AddMessage(localizationService.GetString("MatchingCompleteOn", mapName, e.RaidInfo.QueueTime.ToString("0.##")));
+            var mapName = e.RaidInfo.Map?.name ?? "unknown map";
+            messageLog.AddMessage($"Matching complete on {mapName} after {e.RaidInfo.QueueTime:0.##} seconds.", "raid");
         }
 
         private void Eft_MatchingStarted(object? sender, RaidInfoEventArgs e)
         {
             var mapName = e.RaidInfo.Map?.name;
             var message = string.IsNullOrWhiteSpace(mapName)
-                ? localizationService.GetString("MatchingStarted")
-                : localizationService.GetString("MatchingStartedOn", mapName);
-            messageLog.AddMessage(message, "info");
+                ? "Matching started"
+                : $"Matching started on {mapName}";
+            messageLog.AddMessage(message, "raid");
         }
 
         private void Eft_NewLogData(object? sender, NewLogDataEventArgs e)
@@ -1655,7 +1636,6 @@ namespace TarkovMonitor
 
         private async void Eft_RaidStart(object? sender, RaidInfoEventArgs e)
         {
-            inRaid = true;
             Stats.AddRaid(e);
             
             // GameStarting is not always logged for scav raids, so pause here as a fallback.
@@ -1666,7 +1646,7 @@ namespace TarkovMonitor
             
             if (!e.RaidInfo.Reconnected && e.RaidInfo.RaidType != RaidType.Unknown)
             {
-                MonitorMessage monMessage = new(localizationService.GetString("StartingRaidOn", e.RaidInfo.RaidType, e.RaidInfo.Map?.name));
+                MonitorMessage monMessage = new($"Starting a {e.RaidInfo.RaidType} raid on {e.RaidInfo.Map?.name}.", "raid");
                 if (e.RaidInfo.Map != null && e.RaidInfo.StartedTime != null && e.RaidInfo.Map.HasGoons())
                 {
                     AddGoonsButton(monMessage, e.RaidInfo);
@@ -1688,7 +1668,8 @@ namespace TarkovMonitor
                             return;
                         }
                         e.RaidInfo.Map = TarkovDev.Maps.Find(m => m.id == select.Selected.Value);
-                        monMessage.Message = localizationService.GetString("StartingRaidOn", e.RaidInfo.RaidType, select.Selected.Text);
+                        eft.OverviewStatus.SetSelectedMap(e.RaidInfo.StartedTime, e.RaidInfo.Map);
+                        monMessage.Message = $"Starting a {e.RaidInfo.RaidType} raid on {select.Selected.Text}.";
                         monMessage.Buttons.Clear();
                         monMessage.Selects.Clear();
                         //AddGoonsButton(monMessage, e.RaidInfo); // offline raids have goons on all goons maps
@@ -1712,12 +1693,7 @@ namespace TarkovMonitor
             }
             else
             {
-                messageLog.AddMessage(localizationService.GetString("ReenteringRaidOn", e.RaidInfo.Map?.name));
-            }
-            if (Properties.Settings.Default.runthroughAlert && !e.RaidInfo.Reconnected && (e.RaidInfo.RaidType == RaidType.PMC || e.RaidInfo.RaidType == RaidType.PVE))
-            {
-                runthroughTimer.Stop();
-                runthroughTimer.Start();
+                messageLog.AddMessage($"Re-entering the raid on {e.RaidInfo.Map?.name}.", "raid");
             }
             return;
             if (Properties.Settings.Default.submitQueueTime && e.RaidInfo.QueueTime > 0 && e.RaidInfo.RaidType != RaidType.Unknown)
@@ -1745,7 +1721,7 @@ namespace TarkovMonitor
                     try
                     {
                         await TarkovDev.PostGoonsSighting(raidInfo.Map?.nameId, (DateTime)raidInfo.StartedTime, Int32.Parse(raidInfo.Profile.AccountId), GameWatcher.CurrentProfile.Type);
-                        messageLog.AddMessage(localizationService.GetString("ReportedGoonsOn", raidInfo.Map?.name), "info");
+                        messageLog.AddMessage($"Reported Goons on {raidInfo.Map?.name}.", "raid");
                     }
                     catch (Exception ex)
                     {
@@ -1766,8 +1742,6 @@ namespace TarkovMonitor
         private async void Eft_RaidExited(object? sender, RaidExitedEventArgs e)
         {
             //groupManager.Stale = true;
-            runthroughTimer.Stop();
-            inRaid = false;
             await ResumeMediaAfterRaid();
             var startedUtc = DateTime.UtcNow;
             try

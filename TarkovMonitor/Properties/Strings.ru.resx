@@ -399,4 +399,247 @@
   <data name="UsingProfile" xml:space="preserve">
     <value>Используется {0} профиль</value>
   </data>
+  <data name="Overview" xml:space="preserve">
+    <value>Обзор</value>
+  </data>
+  <data name="Activity" xml:space="preserve">
+    <value>Активность</value>
+  </data>
+  <data name="ExpandNavigation" xml:space="preserve">
+    <value>Развернуть навигацию</value>
+  </data>
+  <data name="CollapseNavigation" xml:space="preserve">
+    <value>Свернуть навигацию</value>
+  </data>
+  <data name="WindowControls" xml:space="preserve">
+    <value>Управление окном</value>
+  </data>
+  <data name="MinimizeWindow" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="RestoreWindow" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="MaximizeWindow" xml:space="preserve">
+    <value>Развернуть</value>
+  </data>
+  <data name="CloseWindow" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>Основная навигация</value>
+  </data>
+  <data name="RaidTimers" xml:space="preserve">
+    <value>Таймеры рейда</value>
+  </data>
+  <data name="ResetTimerPosition" xml:space="preserve">
+    <value>Сбросить положение таймеров</value>
+  </data>
+  <data name="ExpandTimers" xml:space="preserve">
+    <value>Развернуть таймеры рейда</value>
+  </data>
+  <data name="CollapseTimers" xml:space="preserve">
+    <value>Свернуть таймеры рейда</value>
+  </data>
+  <data name="LogsUnavailable" xml:space="preserve">
+    <value>Логи недоступны</value>
+  </data>
+  <data name="WatchingLogs" xml:space="preserve">
+    <value>Логи отслеживаются</value>
+  </data>
+  <data name="StartingLogMonitor" xml:space="preserve">
+    <value>Запуск отслеживания логов</value>
+  </data>
+  <data name="CurrentSession" xml:space="preserve">
+    <value>Текущая сессия</value>
+  </data>
+  <data name="Scav" xml:space="preserve">
+    <value>Дикий</value>
+  </data>
+  <data name="PMC" xml:space="preserve">
+    <value>ЧВК</value>
+  </data>
+  <data name="RunThroughClear" xml:space="preserve">
+    <value>Истёк</value>
+  </data>
+  <data name="TimeInQueue" xml:space="preserve">
+    <value>Время в очереди</value>
+  </data>
+  <data name="OpenTimers" xml:space="preserve">
+    <value>Открыть таймеры</value>
+  </data>
+  <data name="ScavReadyAt" xml:space="preserve">
+    <value>Будет доступен в {0}</value>
+  </data>
+  <data name="ScavReady" xml:space="preserve">
+    <value>Доступен</value>
+  </data>
+  <data name="ScavReadyDetail" xml:space="preserve">
+    <value>Дикий доступен для рейда.</value>
+  </data>
+  <data name="CooldownUntracked" xml:space="preserve">
+    <value>Ожидание рейда</value>
+  </data>
+  <data name="CooldownAfterRaid" xml:space="preserve">
+    <value>Отсчёт начнётся после этого рейда.</value>
+  </data>
+  <data name="CooldownUntrackedDetail" xml:space="preserve">
+    <value>Таймер начнёт отсчёт после следующего рейда за Дикого.</value>
+  </data>
+  <data name="Connections" xml:space="preserve">
+    <value>Подключения</value>
+  </data>
+  <data name="RemoteConfigured" xml:space="preserve">
+    <value>Удалённое управление настроено</value>
+  </data>
+  <data name="NotSetUp" xml:space="preserve">
+    <value>Не настроено</value>
+  </data>
+  <data name="RecentActivity" xml:space="preserve">
+    <value>Недавняя активность</value>
+  </data>
+  <data name="ViewActivity" xml:space="preserve">
+    <value>Открыть активность</value>
+  </data>
+  <data name="WaitingForProfile" xml:space="preserve">
+    <value>Ожидание профиля</value>
+  </data>
+  <data name="TrackerConnected" xml:space="preserve">
+    <value>Подключено</value>
+  </data>
+  <data name="TrackerKeyRequired" xml:space="preserve">
+    <value>Требуется ключ</value>
+  </data>
+  <data name="TrackerNotConnected" xml:space="preserve">
+    <value>Нет подключения</value>
+  </data>
+  <data name="WaitingForTarkov" xml:space="preserve">
+    <value>Ожидание Tarkov</value>
+  </data>
+  <data name="TarkovRunning" xml:space="preserve">
+    <value>Tarkov запущен</value>
+  </data>
+  <data name="StartingTarkov" xml:space="preserve">
+    <value>Запуск Tarkov</value>
+  </data>
+  <data name="InMenus" xml:space="preserve">
+    <value>В меню</value>
+  </data>
+  <data name="LoadingMap" xml:space="preserve">
+    <value>Загрузка карты</value>
+  </data>
+  <data name="MatchingRaid" xml:space="preserve">
+    <value>Поиск игры</value>
+  </data>
+  <data name="JoiningRaid" xml:space="preserve">
+    <value>Вход в рейд</value>
+  </data>
+  <data name="ReconnectingRaid" xml:space="preserve">
+    <value>Переподключение</value>
+  </data>
+  <data name="InRaid" xml:space="preserve">
+    <value>В рейде</value>
+  </data>
+  <data name="LeavingRaid" xml:space="preserve">
+    <value>Выход из рейда</value>
+  </data>
+  <data name="RaidEnded" xml:space="preserve">
+    <value>Рейд завершён</value>
+  </data>
+  <data name="ReviewLogsFolder" xml:space="preserve">
+    <value>Проверьте папку логов в настройках.</value>
+  </data>
+  <data name="FindingTarkovLogs" xml:space="preserve">
+    <value>Поиск логов игры.</value>
+  </data>
+  <data name="LaunchTarkovDetail" xml:space="preserve">
+    <value>Запустите игру, чтобы отслеживать сессию.</value>
+  </data>
+  <data name="WaitingForProfileDetail" xml:space="preserve">
+    <value>Ожидание вашего игрового профиля.</value>
+  </data>
+  <data name="WaitingForRaidDetail" xml:space="preserve">
+    <value>Статус рейда обновится после начала поиска игры.</value>
+  </data>
+  <data name="NoActiveRaid" xml:space="preserve">
+    <value>Нет активного рейда</value>
+  </data>
+  <data name="LastRaidDuration" xml:space="preserve">
+    <value>Длительность последнего рейда</value>
+  </data>
+  <data name="NoRaidRecorded" xml:space="preserve">
+    <value>Рейды ещё не отслеживались</value>
+  </data>
+  <data name="RunThroughPmcOnly" xml:space="preserve">
+    <value>Только для рейдов за ЧВК</value>
+  </data>
+  <data name="FloatingRaidTimer" xml:space="preserve">
+    <value>Плавающий таймер рейда</value>
+  </data>
+  <data name="FloatingRaidTimerOff" xml:space="preserve">
+    <value>Выключен</value>
+  </data>
+  <data name="FloatingRaidTimerActive" xml:space="preserve">
+    <value>Виден во время рейда · {0}</value>
+  </data>
+  <data name="Transiting" xml:space="preserve">
+    <value>Переход между локациями</value>
+  </data>
+  <data name="ScavTransitReadyDetail" xml:space="preserve">
+    <value>Если переход не удастся, можно снова начать поиск рейда за этого Дикого.</value>
+  </data>
+  <data name="RaidRoute" xml:space="preserve">
+    <value>Маршрут рейда</value>
+  </data>
+  <data name="RaidRouteInProgress" xml:space="preserve">
+    <value>В процессе</value>
+  </data>
+  <data name="RaidRouteLast" xml:space="preserve">
+    <value>Последний рейд</value>
+  </data>
+  <data name="RaidRouteTotal" xml:space="preserve">
+    <value>Общее время на картах</value>
+  </data>
+  <data name="RaidRouteLoading" xml:space="preserve">
+    <value>Загрузка следующей карты</value>
+  </data>
+  <data name="RaidRouteMapUnknown" xml:space="preserve">
+    <value>Неизвестная карта</value>
+  </data>
+  <data name="RaidRouteLegTime" xml:space="preserve">
+    <value>Время на карте</value>
+  </data>
+  <data name="RaidClockTimeLeft" xml:space="preserve">
+    <value>Оставшееся время рейда</value>
+  </data>
+  <data name="RaidClockEnteredWith" xml:space="preserve">
+    <value>Время на момент входа: {0}</value>
+  </data>
+  <data name="PreparingRaid" xml:space="preserve">
+    <value>Подготовка рейда</value>
+  </data>
+  <data name="TrackerMap" xml:space="preserve">
+    <value>Карта</value>
+  </data>
+  <data name="OpenTrackerMap" xml:space="preserve">
+    <value>Открыть карту</value>
+  </data>
+  <data name="TrackerTeamOpen" xml:space="preserve">
+    <value>Открыть команду</value>
+  </data>
+  <data name="TrackerTasksOpen" xml:space="preserve">
+    <value>Открыть задания</value>
+  </data>
+  <data name="TrackerSquad" xml:space="preserve">
+    <value>План отряда</value>
+  </data>
+  <data name="TrackerBrowserTasks" xml:space="preserve">
+    <value>Задания</value>
+  </data>
+  <data name="TrackerBrowserTeam" xml:space="preserve">
+    <value>Команда</value>
+  </data>
+  <data name="TrackerBrowserUnavailable" xml:space="preserve">
+    <value>Не удалось открыть браузер по умолчанию.</value>
+  </data>
 </root>

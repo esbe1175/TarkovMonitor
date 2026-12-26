@@ -5,21 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tarkov Monitor</title>
     <base href="/" />
-    <link href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap" rel="stylesheet" />
     <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
-    <link href="css/app.css?v=dropdown-resize-4" rel="stylesheet" />
+    <link href="css/app.css" rel="stylesheet" />
     <link href="TarkovMonitor.styles.css" rel="stylesheet">
     <style>
-        html, body, #app {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            overflow: hidden;
-            background: #1e1e1e;
-            color: rgba(255, 255, 255, 0.9);
-            font-family: "Segoe UI", Roboto, sans-serif;
-        }
-
         .tm-startup-shell {
             box-sizing: border-box;
             width: 100%;
@@ -27,8 +16,8 @@
             display: grid;
             place-content: center;
             gap: 0.75rem;
-            background: #1e1e1e;
-            color: rgba(255, 255, 255, 0.9);
+            background: var(--tm-bg);
+            color: var(--tm-text);
             text-align: center;
         }
 
@@ -37,7 +26,7 @@
             height: 1.5rem;
             margin: 0 auto;
             border: 0.2rem solid rgba(255, 255, 255, 0.22);
-            border-top-color: #5f9df7;
+            border-top-color: var(--tm-accent);
             border-radius: 50%;
             animation: tm-startup-spin 0.8s linear infinite;
         }
@@ -49,8 +38,12 @@
         }
 
         .tm-startup-shell__status {
-            color: rgba(255, 255, 255, 0.62);
+            color: var(--tm-muted);
             font-size: 0.82rem;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .tm-startup-shell__spinner { animation: none; }
         }
 
         @keyframes tm-startup-spin {
@@ -79,6 +72,20 @@
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script src="js/floating-timer-panel.js"></script>
     <script>
+        window.tarkovScrollToSection = fragment => new Promise(resolve => {
+            window.requestAnimationFrame(() => {
+                const main = document.getElementById('main-content');
+                const target = fragment ? document.getElementById(fragment) : null;
+                const section = main?.contains(target) ? target : null;
+                if (section) section.scrollIntoView({ block: 'start' });
+                else if (main) main.scrollTop = 0;
+                const heading = section?.querySelector('h2, h3') ?? section ?? main?.querySelector('h1');
+                heading?.setAttribute('tabindex', '-1');
+                heading?.focus({ preventScroll: true });
+                resolve();
+            });
+        });
+
         (() => {
             const viewportMargin = 8;
             const activatorGap = 4;

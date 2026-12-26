@@ -1,0 +1,30 @@
+.read-past-fields {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.read-past-profile {
+    display: grid;
+    gap: 0.22rem;
+    padding: 0.75rem;
+    border: 1px solid var(--tm-border);
+    border-radius: 0.4rem;
+    background: var(--tm-bg);
+}
+
+.read-past-profile > span,
+.read-past-profile p {
+    color: var(--tm-muted);
+    font-size: 0.8rem;
+}
+
+.read-past-fields p {
+    margin: 0;
+}
+
+.read-past-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--tm-muted);
+}

@@ -1,0 +1,443 @@
+﻿@page "/"
+@page "/app"
+@layout AppLayout
+@implements IDisposable
+@using System.Globalization
+@inject GameWatcher Watcher
+@inject TimersManager Timers
+@inject LocalizationService Localization
+@inject ISnackbar Snackbar
+
+@{
+    var now = DateTimeOffset.UtcNow;
+    var watching = session.LogConnection == GameLogConnection.Watching;
+    var modeIcon = session.SessionMode switch
+    {
+        EftSessionMode.Regular => "img/game-modes/pvp.png",
+        EftSessionMode.PVE => "img/game-modes/pve.png",
+        EftSessionMode.Seasonal => "img/game-modes/seasonal.png",
+        _ => null
+    };
+    var route = session.RaidRoute;
+    var raidLive = watching && session.Phase is GamePhase.InRaid or GamePhase.LeavingRaid;
+    var scavTransiting = watching && session.IsTransiting && session.TransitRaidType == RaidType.Scav;
+    var raidElapsed = raidLive ? ElapsedSince(session.RaidStartedAt, route.LastOrDefault()?.EndedAt ?? now) : null;
+    var raidClock = watching && session.Phase == GamePhase.InRaid ? session.RaidClock : null;
+    var matchingElapsed = watching && session.Phase == GamePhase.Matching ? ElapsedSince(session.PhaseStartedAt, now) : null;
+    var scavDeadline = Timers.ScavAvailableAt;
+    var scavRemaining = scavDeadline - now;
+    var scavCoolingDown = scavRemaining > TimeSpan.Zero;
+    var scavReady = scavDeadline.HasValue && !scavCoolingDown;
+    var scavInRaid = Timers.IsScavRaidActive;
+    var remoteConfigured = !string.IsNullOrWhiteSpace(Properties.Settings.Default.remoteId);
+    var currentMap = watching ? TrackerBrowserLinks.FindMap(session.MapName) : null;
+    var trackerMap = TrackerBrowserLinks.Map(currentMap?.id);
+}
+
+<div class="tm-page overview">
+    <header class="tm-page-header overview-header">
+        <h1>@Text("Overview")</h1>
+        @if (session.LogConnection == GameLogConnection.Unavailable)
+        {
+            <a class="overview-log-state overview-log-state--warning" href="settings#logs-settings">
+                <span class="overview-dot" aria-hidden="true"></span>@Text("LogsUnavailable")
+                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" />
+            </a>
+        }
+        else if (!watching)
+        {
+            <span class="overview-log-state" role="status">
+                <span class="overview-dot" aria-hidden="true"></span>@Text("StartingLogMonitor")
+            </span>
+        }
+    </header>
+
+    <section class="tm-panel overview-session @(raidLive ? "overview-session--live" : session.IsTransiting ? "overview-session--transit" : null)" aria-labelledby="session-title">
+        <div class="overview-session-heading">
+            <h2 id="session-title"><MudIcon Icon="@Icons.Material.Outlined.Sensors" Size="Size.Small" /> @Text("CurrentSession")</h2>
+            <div class="overview-session-actions">
+                @if (currentMap is not null)
+                {
+                    <a class="tm-inline-link" href="@trackerMap.AbsoluteUri" @onclick="() => OpenBrowser(trackerMap)" @onclick:preventDefault>
+                        <MudIcon Icon="@Icons.Material.Outlined.Map" Size="Size.Small" /> @Text("OpenTrackerMap")
+                    </a>
+                }
+                @if (watching && modeIcon is not null)
+                {
+                    <span class="overview-mode">
+                        <img src="@modeIcon" width="30" height="30" alt="" />
+                        @TarkovTracker.GetSessionDisplayName(session.SessionMode)
+                    </span>
+                }
+            </div>
+        </div>
+        <div class="overview-session-body">
+            <div class="overview-session-copy" role="status">
+                <div class="overview-phase">@Text(GetPhaseText(session))</div>
+                <div class="overview-session-detail">
+                    @if (watching && (session.MapName is not null || session.RaidType is RaidType.Scav or RaidType.PMC))
+                    {
+                        @if (session.MapName is not null)
+                        {
+                            <span>@session.MapName</span>
+                        }
+                        @if (session.RaidType is RaidType.Scav or RaidType.PMC)
+                        {
+                            <span>@Text(session.RaidType == RaidType.Scav ? "Scav" : "PMC")</span>
+                        }
+                    }
+                    else if (GetPhaseDetail(session) is { } detail)
+                    {
+                        <span>@Text(detail)</span>
+                    }
+                </div>
+            </div>
+            @if (raidElapsed.HasValue)
+            {
+                <dl class="overview-session-metrics">
+                    <div>
+                        <dt>@Text("TimeInRaid")</dt>
+                        <dd class="overview-number">@FormatTime(raidElapsed.Value)</dd>
+                    </div>
+                    @if (raidClock is not null)
+                    {
+                        <div>
+                            <dt>@Text("RaidClockTimeLeft")</dt>
+                            <dd class="overview-number overview-raid-clock" title="@string.Format(CultureInfo.CurrentCulture, Text("RaidClockEnteredWith"), FormatCountdown(raidClock.EscapeAt - raidClock.LoggedAt))">
+                                @FormatCountdown(ElapsedSince(now, raidClock.EscapeAt).GetValueOrDefault())
+                            </dd>
+                        </div>
+                    }
+                    @if (Timers.IsRaidActive && Timers.IsRunThroughApplicable)
+                    {
+                        var runThrough = Timers.RunThroughRemaining;
+                        <div>
+                            <dt>@Text("RunthroughPeriod")</dt>
+                            <dd class="@(runThrough > TimeSpan.Zero ? "overview-number" : "overview-ready")">
+                                @(runThrough > TimeSpan.Zero ? FormatCountdown(runThrough) : Text("RunThroughClear"))
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            }
+            else if (matchingElapsed.HasValue)
+            {
+                <dl class="overview-session-metrics">
+                    <div><dt>@Text("TimeInQueue")</dt><dd class="overview-number">@FormatTime(matchingElapsed.Value)</dd></div>
+                </dl>
+            }
+            else if (watching && session.Phase == GamePhase.PostRaid && Timers.HasCompletedRaid)
+            {
+                <dl class="overview-session-metrics">
+                    <div><dt>@Text("TimeInRaid")</dt><dd class="overview-number">@FormatTime(Timers.TimeInRaid)</dd></div>
+                </dl>
+            }
+        </div>
+    </section>
+
+    <div class="overview-status-grid">
+        <section class="tm-panel overview-card" aria-labelledby="scav-title">
+            <div class="overview-card-heading">
+                <h2 id="scav-title"><MudIcon Icon="@Icons.Material.Outlined.Timer" Size="Size.Small" /> @Text("ScavCooldown")</h2>
+                <a class="overview-icon-link" href="timers" aria-label="@Text("OpenTimers")" title="@Text("OpenTimers")">
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" />
+                </a>
+            </div>
+            @if (scavTransiting || scavReady)
+            {
+                <div class="overview-scav-value overview-ready" role="status">@Text("ScavReady")</div>
+                <p class="overview-card-detail">@Text(scavTransiting ? "ScavTransitReadyDetail" : "ScavReadyDetail")</p>
+            }
+            else if (scavCoolingDown && scavDeadline is DateTimeOffset deadline && scavRemaining is TimeSpan remaining)
+            {
+                <div class="overview-scav-value overview-number">@FormatCountdown(remaining)</div>
+                @if (Timers.ScavCooldownDuration is TimeSpan duration && duration > TimeSpan.Zero)
+                {
+                    var percent = Math.Clamp((duration - remaining).TotalSeconds / duration.TotalSeconds, 0, 1);
+                    <progress class="overview-scav-progress" max="1" value="@percent.ToString(CultureInfo.InvariantCulture)" aria-label="@Text("ScavCooldown")"></progress>
+                }
+                <p class="overview-card-detail">@string.Format(CultureInfo.CurrentCulture, Text("ScavReadyAt"), deadline.LocalDateTime.ToString("t"))</p>
+            }
+            else
+            {
+                <div class="overview-scav-value overview-scav-value--quiet" role="status">@Text(scavInRaid ? "InRaid" : "CooldownUntracked")</div>
+                <p class="overview-card-detail">@Text(scavInRaid ? "CooldownAfterRaid" : "CooldownUntrackedDetail")</p>
+            }
+        </section>
+
+        <section class="tm-panel overview-card" aria-labelledby="connections-title">
+            <div class="overview-card-heading">
+                <h2 id="connections-title"><MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" /> @Text("Connections")</h2>
+            </div>
+            <div class="overview-connection-list">
+                <div class="overview-connection">
+                    <a class="overview-connection-service" href="settings#tracker-settings">@Text("TarkovTracker")</a>
+                    @if (trackerConnected)
+                    {
+                        <div class="overview-connection-links" role="group" aria-label="@Text("TarkovTracker")">
+                            <a href="@trackerMap.AbsoluteUri" @onclick="() => OpenBrowser(trackerMap)" @onclick:preventDefault
+                               aria-label="@Text("TrackerMap")" title="@Text("TrackerMap")">
+                                <MudIcon Icon="@Icons.Material.Outlined.Map" Size="Size.Small" />
+                            </a>
+                            <a href="@TrackerBrowserLinks.Tasks.AbsoluteUri" @onclick="() => OpenBrowser(TrackerBrowserLinks.Tasks)" @onclick:preventDefault
+                               aria-label="@Text("TrackerBrowserTasks")" title="@Text("TrackerBrowserTasks")">
+                                <MudIcon Icon="@Icons.Material.Outlined.Assignment" Size="Size.Small" />
+                            </a>
+                            <a href="@TrackerBrowserLinks.Team.AbsoluteUri" @onclick="() => OpenBrowser(TrackerBrowserLinks.Team)" @onclick:preventDefault
+                               aria-label="@Text("TrackerBrowserTeam")" title="@Text("TrackerBrowserTeam")">
+                                <MudIcon Icon="@Icons.Material.Outlined.Groups" Size="Size.Small" />
+                            </a>
+                        </div>
+                    }
+                    <span class="overview-connection-value @(trackerConnected ? "overview-ready" : null)">@Text(trackerStatus)</span>
+                </div>
+                <div class="overview-connection">
+                    <a class="overview-connection-service" href="settings#remote-settings">Tarkov.dev</a>
+                    @if (remoteConfigured && remoteConnected)
+                    {
+                        var devMap = TrackerBrowserLinks.DevMap(currentMap);
+                        <div class="overview-connection-links" role="group" aria-label="Tarkov.dev">
+                            <a href="@devMap.AbsoluteUri" @onclick="() => OpenBrowser(devMap)" @onclick:preventDefault
+                               aria-label="@Text("TrackerMap")" title="@Text("TrackerMap")">
+                                <MudIcon Icon="@Icons.Material.Outlined.Map" Size="Size.Small" />
+                            </a>
+                        </div>
+                    }
+                    <span class="overview-connection-value @(remoteConfigured && remoteConnected ? "overview-ready" : null)">
+                        @Text(!remoteConfigured ? "NotSetUp" : remoteConnected ? "TrackerConnected" : "RemoteConfigured")
+                    </span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    @if (!route.IsDefaultOrEmpty && (route.Length > 1 || session.TransitStartedAt.HasValue))
+    {
+        var routeActive = session.IsTransiting || route[^1].EndedAt is null;
+        var routeDuration = TimeSpan.FromTicks(route.Sum(leg => GetLegDuration(leg, now).Ticks));
+        <section class="tm-panel overview-route" aria-labelledby="raid-route-title">
+            <header class="overview-route-heading">
+                <div>
+                    <h2 id="raid-route-title"><MudIcon Icon="@Icons.Material.Outlined.AltRoute" Size="Size.Small" /> @Text("RaidRoute")</h2>
+                    <span class="overview-route-status">@Text(routeActive ? "RaidRouteInProgress" : "RaidRouteLast")</span>
+                </div>
+                <dl class="overview-route-summary">
+                    <dt>@Text("RaidRouteTotal")</dt>
+                    <dd class="overview-number">@FormatTime(routeDuration)</dd>
+                </dl>
+            </header>
+            <ol class="overview-route-list">
+                @for (var index = 0; index < route.Length; index++)
+                {
+                    var leg = route[index];
+                    var duration = GetLegDuration(leg, now);
+                    <li @key="leg.StartedAt" class="overview-route-leg @(leg.EndedAt is null ? "overview-route-leg--active" : null)"
+                        aria-current="@(leg.EndedAt is null ? "step" : null)">
+                        <span class="overview-route-index" aria-hidden="true">@(index + 1)</span>
+                        <span class="overview-route-map">@(leg.MapName ?? Text("RaidRouteMapUnknown"))</span>
+                        <time class="overview-number overview-route-duration" datetime="@System.Xml.XmlConvert.ToString(duration)" title="@Text("RaidRouteLegTime")">@FormatTime(duration)</time>
+                    </li>
+                }
+                @if (session.IsTransiting)
+                {
+                    <li class="overview-route-leg overview-route-leg--pending" aria-current="step">
+                        <span class="overview-route-index" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.ArrowDownward" Size="Size.Small" /></span>
+                        <span class="overview-route-map">
+                            @(session.MapName ?? Text("RaidRouteLoading"))
+                            @if (session.MapName is not null)
+                            {
+                                <span class="overview-route-status">@Text("RaidRouteLoading")</span>
+                            }
+                        </span>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+
+    <section class="overview-activity" aria-labelledby="recent-activity-title">
+        <header class="overview-activity-heading">
+            <h2 id="recent-activity-title">@Text("RecentActivity")</h2>
+            <a class="tm-inline-link" href="activity">@Text("ViewActivity") <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" /></a>
+        </header>
+        <div class="tm-panel"><MessageBoard Limit="3" IncludePendingActions="true" /></div>
+    </section>
+</div>
+
+@code {
+    [CascadingParameter(Name = "AppLayout")]
+    public AppLayout? Layout { get; set; }
+
+    private OverviewSnapshot session = new();
+    private readonly CancellationTokenSource remoteChecks = new();
+    private bool remoteConnected;
+    private bool trackerConnected;
+    private string trackerStatus = "WaitingForProfile";
+    private System.Threading.Timer? queueClock;
+    private bool disposed;
+
+    private string Text(string key) => Localization.GetString(key);
+
+    protected override void OnInitialized()
+    {
+        Watcher.OverviewStatus.Changed += OnStatusChanged;
+        Watcher.ProfileReady += OnStatusChanged;
+        Watcher.ProfileChanged += OnStatusChanged;
+        Timers.RaidActiveChanged += OnStatusChanged;
+        Timers.RaidTimerChanged += OnTimerChanged;
+        Timers.ScavCooldownTimerChanged += OnTimerChanged;
+        TarkovTracker.ProgressRetrieved += OnStatusChanged;
+        TarkovTracker.TokenValidated += OnStatusChanged;
+        TarkovTracker.TokenInvalid += OnStatusChanged;
+        TarkovDev.ApiDataLoaded += OnStatusChanged;
+        Localization.LanguageChanged += OnStatusChanged;
+        queueClock = new System.Threading.Timer(_ =>
+        {
+            _ = InvokeAsync(() =>
+            {
+                if (!disposed && session.LogConnection == GameLogConnection.Watching
+                    && (session.Phase == GamePhase.Matching || (session.Phase == GamePhase.InRaid && !Timers.IsRaidActive)))
+                {
+                    StateHasChanged();
+                }
+            });
+        }, null, 1000, 1000);
+        UpdateStatus();
+        _ = WatchRemoteConnectionAsync(remoteChecks.Token);
+    }
+
+    protected override void OnAfterRender(bool firstRender) => Layout?.SetTitle(Text("Overview"));
+
+    private void OnStatusChanged(object? sender, EventArgs e) => _ = InvokeAsync(() =>
+    {
+        if (!disposed)
+        {
+            UpdateStatus();
+            StateHasChanged();
+        }
+    });
+
+    private void OnTimerChanged(object? sender, TimerChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        if (!disposed)
+        {
+            StateHasChanged();
+        }
+    });
+
+    private async Task WatchRemoteConnectionAsync(CancellationToken cancellationToken)
+    {
+        using var interval = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            do
+            {
+                var code = Properties.Settings.Default.remoteId;
+                bool connected = !string.IsNullOrWhiteSpace(code) && await SocketClient.BrowserIsConnected(cancellationToken);
+                await InvokeAsync(() =>
+                {
+                    if (!disposed && !cancellationToken.IsCancellationRequested && code == Properties.Settings.Default.remoteId && connected != remoteConnected)
+                    {
+                        remoteConnected = connected;
+                        StateHasChanged();
+                    }
+                });
+            }
+            while (await interval.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private void OpenBrowser(Uri address)
+    {
+        if (!TrackerBrowserLinks.TryOpen(address))
+            Snackbar.Add(Text("TrackerBrowserUnavailable"), Severity.Error);
+    }
+
+    private void UpdateStatus()
+    {
+        session = Watcher.OverviewStatus.Snapshot;
+        var profile = GameWatcher.CurrentProfile;
+        var hasLiveProfile = session.IsGameRunning && session.LogConnection == GameLogConnection.Watching
+            && profile.HasIdentity && profile.SessionMode == session.SessionMode;
+        trackerConnected = hasLiveProfile && TarkovTracker.GetActiveProgressSnapshot(profile) is not null;
+        trackerStatus = trackerConnected ? "TrackerConnected"
+            : TarkovTracker.IsLegacyService ? "NotSetUp"
+            : !hasLiveProfile ? "WaitingForProfile"
+            : TarkovTracker.GetTokenForProfile(profile).Length == 0 ? "TrackerKeyRequired"
+            : "TrackerNotConnected";
+    }
+
+    private static TimeSpan? ElapsedSince(DateTimeOffset? start, DateTimeOffset now) => start is DateTimeOffset timestamp
+        ? (now >= timestamp ? now - timestamp : TimeSpan.Zero) : null;
+
+    private static TimeSpan GetLegDuration(OverviewRaidLeg leg, DateTimeOffset now) =>
+        ElapsedSince(leg.StartedAt, leg.EndedAt ?? now).GetValueOrDefault();
+
+    private static string FormatTime(TimeSpan value) => (value.TotalHours >= 1 ? value.ToString(@"h\:mm\:ss") : value.ToString(@"mm\:ss"));
+    private static string FormatCountdown(TimeSpan value) => FormatTime(TimeSpan.FromSeconds(Math.Ceiling(value.TotalSeconds)));
+
+    private static string GetPhaseText(OverviewSnapshot snapshot)
+    {
+        if (!snapshot.IsGameRunning)
+        {
+            return "WaitingForTarkov";
+        }
+        if (snapshot.LogConnection == GameLogConnection.Unavailable)
+        {
+            return "TarkovRunning";
+        }
+        return snapshot.Phase switch
+        {
+            GamePhase.WaitingForProfile => "StartingTarkov",
+            GamePhase.InMenus => "InMenus",
+            GamePhase.LoadingMap => "LoadingMap",
+            GamePhase.Matching => "MatchingRaid",
+            GamePhase.PreparingRaid => "PreparingRaid",
+            GamePhase.Reconnecting => "ReconnectingRaid",
+            GamePhase.Transiting => "Transiting",
+            GamePhase.InRaid => "InRaid",
+            GamePhase.LeavingRaid => "LeavingRaid",
+            GamePhase.PostRaid => "RaidEnded",
+            _ => "TarkovRunning"
+        };
+    }
+
+    private static string? GetPhaseDetail(OverviewSnapshot snapshot)
+    {
+        if (snapshot.LogConnection == GameLogConnection.Unavailable)
+        {
+            return "ReviewLogsFolder";
+        }
+        if (snapshot.LogConnection == GameLogConnection.Starting)
+        {
+            return "FindingTarkovLogs";
+        }
+        return snapshot.Phase switch
+        {
+            GamePhase.WaitingForGame => "LaunchTarkovDetail",
+            GamePhase.WaitingForProfile => "WaitingForProfileDetail",
+            GamePhase.InMenus => "WaitingForRaidDetail",
+            _ => null
+        };
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        remoteChecks.Cancel();
+        remoteChecks.Dispose();
+        queueClock?.Dispose();
+        Watcher.OverviewStatus.Changed -= OnStatusChanged;
+        Watcher.ProfileReady -= OnStatusChanged;
+        Watcher.ProfileChanged -= OnStatusChanged;
+        Timers.RaidActiveChanged -= OnStatusChanged;
+        Timers.RaidTimerChanged -= OnTimerChanged;
+        Timers.ScavCooldownTimerChanged -= OnTimerChanged;
+        TarkovTracker.ProgressRetrieved -= OnStatusChanged;
+        TarkovTracker.TokenValidated -= OnStatusChanged;
+        TarkovTracker.TokenInvalid -= OnStatusChanged;
+        TarkovDev.ApiDataLoaded -= OnStatusChanged;
+        Localization.LanguageChanged -= OnStatusChanged;
+    }
+}

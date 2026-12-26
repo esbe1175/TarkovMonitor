@@ -143,7 +143,6 @@ namespace TarkovMonitor
         public static List<PlayerLevel> PlayerLevels => CurrentApiData.PlayerLevels;
         public static ProfileType LoadedProfileType => CurrentApiData.ProfileType;
         public static Profile? LastLoadedProfile => Volatile.Read(ref lastLoadedProfile)?.Snapshot();
-        public static DateTime ScavAvailableTime { get; set; } = DateTime.Now;
         public static DateTime LastActivity { get; set; } = DateTime.MinValue;
         public static Dictionary<ProfileType, Dictionary<string, string>> PlayerNames { get; private set; } = new();
 
@@ -795,9 +794,19 @@ namespace TarkovMonitor
             public string id { get; set; }
             public string name { get; set; }
             public string normalizedName { get; set; }
+            public string? map { get; set; }
+            public List<TaskObjective> objectives { get; set; } = new();
             public string? wikiLink { get; set; }
             public bool restartable { get; set; }
             public List<TaskFailCondition> failConditions { get; set; } = new();
+        }
+
+        public class TaskObjective
+        {
+            public string? id { get; set; }
+            public string? description { get; set; }
+            public bool optional { get; set; }
+            public List<string> maps { get; set; } = new();
         }
 
         public class TaskFailCondition
@@ -980,11 +989,5 @@ namespace TarkovMonitor
             return (int)Math.Round(coolDown - (coolDown * hideoutBonus));
         }
 
-        public static int ResetScavCoolDown()
-        {
-            var cooldownSeconds = ScavCooldownSeconds();
-            ScavAvailableTime = DateTime.Now.AddSeconds(cooldownSeconds);
-            return cooldownSeconds;
-        }
     }
 }

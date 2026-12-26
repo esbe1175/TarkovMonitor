@@ -1,0 +1,23 @@
+@page "/activity"
+@layout AppLayout
+@inject LocalizationService LocalizationService
+
+<section class="tm-page">
+    <header class="tm-page-header">
+        <h1>@LocalizationService.GetString("Activity")</h1>
+        <p>Events from this session, newest first.</p>
+    </header>
+    <div class="tm-panel">
+        <MessageBoard />
+    </div>
+</section>
+
+@code {
+    [CascadingParameter(Name = "AppLayout")] public AppLayout? Layout { get; set; }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            Layout?.SetTitle(LocalizationService.GetString("Activity"));
+    }
+}
